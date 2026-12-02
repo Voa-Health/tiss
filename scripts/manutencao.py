@@ -14,7 +14,7 @@ from typing import Any
 
 from tiss import examples, json_schema, validate
 from tiss.codes import CODES
-from tiss.server._mcp import _READ_ONLY_ANNOTATIONS, OPEN_DATA_TOOLS
+from tiss.server._mcp import _READ_ONLY_ANNOTATIONS, _READ_ONLY_TOOLS
 from tiss.server._ops import OPS, render_api_docs
 
 if __package__:
@@ -149,7 +149,7 @@ def _artifact_contents() -> dict[Path, bytes]:
             "inputSchema": op.input_schema,
             "outputSchema": op.output_schema,
         }
-        if op.tool_name in OPEN_DATA_TOOLS:
+        if op.tool_name in _READ_ONLY_TOOLS:
             tool["annotations"] = _READ_ONLY_ANNOTATIONS.model_dump(
                 by_alias=True,
                 exclude_none=True,

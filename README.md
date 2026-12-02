@@ -217,9 +217,9 @@ No ChatGPT, conecte `https://tiss-api.voa.health/mcp/open-data` e autorize
 o acesso com sua conta Voa via OAuth (escopo `voa:tiss`).
 O pacote está em [plugins/chatgpt](plugins/chatgpt).
 
-Esse endpoint oferece apenas 11 ferramentas: `tuss_lookup`, `tuss_search`,
+Esse endpoint oferece apenas 10 ferramentas: `tuss_lookup`, `tuss_search`,
 `tiss_dominio`, `glosa_explain`, `tiss_sadt_catalog`, `operadora_lookup`,
-`operadora_perfil`, `operadora_rede`, `tiss_rede`, `tiss_referencia` e
+`operadora_perfil`, `tiss_rede`, `tiss_referencia` e
 `buscar_docs`. Não recebe dados de beneficiário nem valida guias reais.
 Valores D-TISS são referências estatísticas, não preços contratados.
 O endpoint `/mcp` oferece as 26 ferramentas e 3 prompts.
@@ -247,7 +247,7 @@ instalar o hook, adicione ao `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/Voa-Health/tiss
-    rev: v0.5.0
+    rev: v0.6.0
     hooks:
       - id: tiss-validate
 ```

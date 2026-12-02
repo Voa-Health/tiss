@@ -1,9 +1,11 @@
 # Registro de alterações
 
-## Unreleased
+## 0.6.0
 
 - **Breaking:** o contrato JSON do mapa de rejeição passa a usar chaves em inglês
   e `version: "2"`; consumidores devem atualizar e não há aliases para a versão 1.
+- O MCP de dados abertos (`/mcp/open-data`) não inclui `operadora_rede`; a ferramenta
+  está disponível no `/mcp` completo e na API.
 
 ## 0.5.0
 

@@ -98,10 +98,13 @@ def _check_open_data_contract(path: str, monkeypatch: pytest.MonkeyPatch) -> Non
             return response.json()["result"]
 
         tools = request("tools/list")["tools"]
+        tool_names = {tool["name"] for tool in tools}
         if path == "/mcp":
             assert tools == json.loads((ROOT / "schemas/mcp-tools.json").read_text())
+            assert "operadora_rede" in tool_names
         else:
-            assert {tool["name"] for tool in tools} == OPEN_DATA_TOOLS
+            assert tool_names == OPEN_DATA_TOOLS
+            assert "operadora_rede" not in tool_names
             assert all(
                 tool["annotations"]
                 == {
