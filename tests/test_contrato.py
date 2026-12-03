@@ -72,8 +72,8 @@ def _check_chatgpt_package() -> None:
     assert len(interface["shortDescription"]) <= 30
     assert interface["longDescription"] == (
         "Look up Brazilian ANS open data and the TUSS terminology: procedure codes, TISS domain "
-        "tables, Table 38 denial (glosa) codes, health plan operator registry, "
-        "profile and hospital network, and D-TISS reference values. For providers, "
+        "tables, Table 38 denial (glosa) codes, health plan operator registry and "
+        "profile, and D-TISS reference values. For providers, "
         "billing staff, health plans and public managers. Read-only and public data "
         "only: it does not receive beneficiary data or validate claims. D-TISS values "
         "are statistical references, not contracted prices."
@@ -105,7 +105,7 @@ def _check_chatgpt_package() -> None:
         "subtitle": "Dados abertos da ANS e TUSS",
         "description": (
             "Consulta dados abertos da ANS e a TUSS: códigos de procedimento, tabelas de domínio "
-            "TISS, códigos de glosa da Tabela 38, cadastro, perfil e rede hospitalar de operadoras "
+            "TISS, códigos de glosa da Tabela 38, cadastro e perfil de operadoras "
             "e valores de referência D-TISS. Para prestadores, faturistas, operadoras e gestores. "
             "Só leitura e só dados públicos: não recebe dados de beneficiário nem valida guias. "
             "Valores D-TISS são referências estatísticas, não preços contratados."

@@ -50,12 +50,12 @@ OPEN_DATA_TOOLS = frozenset(
         "tiss_sadt_catalog",
         "operadora_lookup",
         "operadora_perfil",
-        "operadora_rede",
         "tiss_rede",
         "tiss_referencia",
         "buscar_docs",
     }
 )
+_READ_ONLY_TOOLS = OPEN_DATA_TOOLS | frozenset({"operadora_rede"})
 _READ_ONLY_ANNOTATIONS = ToolAnnotations(
     readOnlyHint=True,
     destructiveHint=False,
@@ -259,7 +259,7 @@ def create_server(
                     inputSchema=op.input_schema,
                     outputSchema=op.output_schema,
                     annotations=(
-                        _READ_ONLY_ANNOTATIONS if op.tool_name in OPEN_DATA_TOOLS else None
+                        _READ_ONLY_ANNOTATIONS if op.tool_name in _READ_ONLY_TOOLS else None
                     ),
                 )
             )

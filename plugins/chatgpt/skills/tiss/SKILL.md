@@ -1,6 +1,6 @@
 ---
 name: tiss
-description: Consulte dados abertos da ANS, TUSS, domínios e rede hospitalar.
+description: Consulte dados abertos da ANS, TUSS e domínios.
 ---
 
 # Consultar dados abertos
@@ -19,7 +19,6 @@ Use apenas estas ferramentas:
 - `tiss_sadt_catalog`: consultar campos do catálogo SP/SADT.
 - `operadora_lookup`: buscar cadastro público de operadoras.
 - `operadora_perfil`: consultar perfil e indicadores públicos da operadora.
-- `operadora_rede`: consultar rede hospitalar da operadora.
 - `tiss_rede`: consultar operadoras vinculadas ao CNPJ ou CNES de um estabelecimento.
 - `tiss_referencia`: consultar valores D-TISS de referência por código TUSS.
 - `buscar_docs`: consultar documentação e regras publicadas.
