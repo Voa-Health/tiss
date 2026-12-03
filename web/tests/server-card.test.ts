@@ -9,6 +9,7 @@ describe("MCP server card", () => {
     const card = await response.json();
 
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
     assert.equal(card.$schema, "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json");
     assert.equal(card.name, serverMetadata.name);
     assert.equal(card.version, serverMetadata.version);
@@ -16,15 +17,26 @@ describe("MCP server card", () => {
       card.remotes.map((remote: { url: string }) => remote.url),
       [`${serverMetadata.websiteUrl}/mcp`, `${serverMetadata.websiteUrl}/mcp/open-data`],
     );
-    for (const remote of card.remotes) {
-      assert.deepEqual(remote.headers, [
-        {
-          name: "Authorization",
-          description: "Bearer token: OAuth access token or Voa key (sk_voa_...).",
-          isRequired: true,
-          isSecret: true,
-        },
-      ]);
-    }
+    assert.deepEqual(
+      card.remotes.map((remote: { headers: unknown }) => remote.headers),
+      [
+        [
+          {
+            name: "Authorization",
+            description: "Bearer Voa key (sk_voa_...).",
+            isRequired: true,
+            isSecret: true,
+          },
+        ],
+        [
+          {
+            name: "Authorization",
+            description: "Bearer token: OAuth access token or Voa key (sk_voa_...).",
+            isRequired: true,
+            isSecret: true,
+          },
+        ],
+      ],
+    );
   });
 });
