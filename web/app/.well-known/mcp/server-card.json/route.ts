@@ -21,7 +21,7 @@ export function GET() {
         headers: [
           {
             name: "Authorization",
-            description: "Voa key with access to the TISS product.",
+            description: "Bearer token: OAuth access token or Voa key (sk_voa_...).",
             isRequired: true,
             isSecret: true,
           },
@@ -30,6 +30,14 @@ export function GET() {
       {
         type: "streamable-http",
         url: `${baseUrl}/mcp/open-data`,
+        headers: [
+          {
+            name: "Authorization",
+            description: "Bearer token: OAuth access token or Voa key (sk_voa_...).",
+            isRequired: true,
+            isSecret: true,
+          },
+        ],
       },
     ],
   });

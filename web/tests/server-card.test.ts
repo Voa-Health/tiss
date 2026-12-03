@@ -16,7 +16,15 @@ describe("MCP server card", () => {
       card.remotes.map((remote: { url: string }) => remote.url),
       [`${serverMetadata.websiteUrl}/mcp`, `${serverMetadata.websiteUrl}/mcp/open-data`],
     );
-    assert.equal(card.remotes[0].headers[0].name, "Authorization");
-    assert.equal(card.remotes[1].headers, undefined);
+    for (const remote of card.remotes) {
+      assert.deepEqual(remote.headers, [
+        {
+          name: "Authorization",
+          description: "Bearer token: OAuth access token or Voa key (sk_voa_...).",
+          isRequired: true,
+          isSecret: true,
+        },
+      ]);
+    }
   });
 });
