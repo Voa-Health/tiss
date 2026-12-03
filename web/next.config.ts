@@ -1,8 +1,12 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import { docsPageUrl, site, tutorialUrl } from "./lib/site";
 
 const localApi = process.env.TISS_API_LOCAL;
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: path.resolve(process.cwd(), ".."),
+  },
   async redirects() {
     return [
       { source: "/docs", destination: site.docsUrl, permanent: true },

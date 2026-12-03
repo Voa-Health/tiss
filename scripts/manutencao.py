@@ -84,7 +84,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STYLE_TERMS = (
     r"charcot",
     r"voa-backend",
-    r"(?<!tiss-)api\.voa\.health",
+    r"(?<!tiss-)api\.voa\.health(?!/mcp/(?:terminology|rnds|sncr)/)",
     r"\bPRD\b",
     r"\bUS\d+\b",
     r"\bD[0-9]{1,2}\b",
