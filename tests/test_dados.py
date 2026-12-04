@@ -4,11 +4,13 @@ import datetime
 import hashlib
 import json
 from typing import ClassVar
+from zipfile import ZipFile
 
 import pytest
 from conftest import ROOT
 
 from scripts import _manutencao_glosa, manutencao
+from scripts._manutencao_tuss import bake_tuss_archive
 from tiss import dominio, glosa, operadoras
 from tiss._schema import (
     PINNED_PROVENANCE,
@@ -80,6 +82,41 @@ def test_tuss_bake_and_index_are_deterministic(tmp_path):
 
     assert manutencao.main(["gitbook", str(destination)]) == 0
     assert {page.name: page.read_bytes() for page in pages} == first_run
+    _assert_tuss_bake_archive_accepts_ans_columns(tmp_path)
+
+
+def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path):
+    archive = tmp_path / "pda.zip"
+    source_tables = {
+        "pda-049-tabela_18.csv": (
+            "CD_TERMO;NM_TERMO;DS_TERMO_DETALHADA;DT_INICIO_VIGENCIA;DT_FIM_VIGENCIA\n"
+            "001;Diária;Descrição detalhada;2012-10-10;\n"
+        ),
+        "pda-049-tabela_19.csv": (
+            "CD_TERMO;NM_TERMO;DT_INICIO_VIGENCIA;DT_FIM_VIGENCIA\n002;Material;2016-10-01;\n"
+        ),
+        "pda-049-tabela_20.csv": (
+            "CD_TERMO;NM_TERMO;DT_INICIO_VIGENCIA;DT_FIM_VIGENCIA\n003;Medicamento;2016-01-01;\n"
+        ),
+        "pda-049-tabela_22.csv": (
+            "CD_TERMO;NM_TERMO;DT_INICIO_VIGENCIA;DT_FIM_VIGENCIA\n004;Procedimento;2009-02-13;\n"
+        ),
+    }
+    with ZipFile(archive, "w") as bundle:
+        for name, content in source_tables.items():
+            bundle.writestr(name, content)
+
+    dataset = bake_tuss_archive(archive)
+
+    assert set(dataset["tables"]) == {"18", "19", "20", "22"}
+    assert dataset["records"][0] == {
+        "tabela": "18",
+        "codigo": "001",
+        "termo": "Diária",
+        "descricao": "Descrição detalhada",
+        "vigencia_inicio": "2012-10-10",
+        "vigencia_fim": "",
+    }
 
 
 def test_packaged_data_and_catalog_glosas():

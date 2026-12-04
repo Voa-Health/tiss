@@ -32,7 +32,7 @@ TABLE_LABELS = {
 
 
 def _fold_header(value: str | None) -> str:
-    return fold_ascii(value or "")
+    return fold_ascii(value or "").replace("_", " ")
 
 
 def _norm(value: str | None) -> str:
@@ -72,13 +72,20 @@ def _detect_columns(headers: list[str]) -> dict[str, str]:
                 resolved[field] = header
                 return
 
-    claim("codigo", lambda value: value in {"codigo do termo", "codigo tuss", "codigo"})
+    claim(
+        "codigo",
+        lambda value: value in {"codigo do termo", "codigo tuss", "codigo", "cd termo"},
+    )
     claim("codigo", lambda value: value.startswith("codigo") and "tabela" not in value)
-    claim("termo", lambda value: value == "termo")
+    claim("termo", lambda value: value in {"termo", "nm termo"})
     claim("termo", lambda value: value.startswith("termo") and "reduzid" not in value)
-    claim("descricao", lambda value: value in {"descricao", "descricao do termo"})
+    claim(
+        "descricao",
+        lambda value: value in {"descricao", "descricao do termo"},
+    )
     claim("descricao", lambda value: "descricao" in value)
     claim("descricao", lambda value: value.startswith("termo reduzid"))
+    claim("descricao", lambda value: value.startswith("ds termo detalhad"))
     claim("vigencia_inicio", lambda value: "vigencia" in value and "inicio" in value)
     claim("vigencia_inicio", lambda value: value.startswith("inicio"))
     claim("vigencia_fim", lambda value: "vigencia" in value and "fim" in value)
