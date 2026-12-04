@@ -54,7 +54,7 @@ lxml==6.1.3
     # via tiss
 mcp==1.30.0
     # via tiss
-opentelemetry-api==1.45.1
+opentelemetry-api==1.45.2
     # via fastapi
 pycparser==3.11 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
     # via cffi

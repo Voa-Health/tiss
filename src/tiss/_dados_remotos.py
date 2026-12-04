@@ -71,10 +71,12 @@ def baixar_verificado(
         digest = hashlib.sha256()
         tamanho = 0
         with urlopen(manifesto["url"], timeout=60) as resposta, compactado.open("wb") as arquivo:
-            while bloco := resposta.read(_CHUNK_SIZE):
+            while bloco := resposta.read(min(_CHUNK_SIZE, manifesto["tamanho"] - tamanho + 1)):
+                tamanho += len(bloco)
+                if tamanho > manifesto["tamanho"]:
+                    raise erro(f"O arquivo compactado de {recurso} não corresponde ao manifesto.")
                 arquivo.write(bloco)
                 digest.update(bloco)
-                tamanho += len(bloco)
         if tamanho != manifesto["tamanho"] or digest.hexdigest() != manifesto["sha256"]:
             raise erro(f"O arquivo compactado de {recurso} não corresponde ao manifesto.")
 
@@ -87,10 +89,12 @@ def baixar_verificado(
         digest = hashlib.sha256()
         tamanho = 0
         with gzip.open(compactado, "rb") as origem, banco_temporario.open("wb") as arquivo:
-            while bloco := origem.read(_CHUNK_SIZE):
+            while bloco := origem.read(min(_CHUNK_SIZE, manifesto["sqlite_tamanho"] - tamanho + 1)):
+                tamanho += len(bloco)
+                if tamanho > manifesto["sqlite_tamanho"]:
+                    raise erro(f"O banco de {recurso} não corresponde ao manifesto.")
                 arquivo.write(bloco)
                 digest.update(bloco)
-                tamanho += len(bloco)
         if (
             tamanho != manifesto["sqlite_tamanho"]
             or digest.hexdigest() != manifesto["sqlite_sha256"]

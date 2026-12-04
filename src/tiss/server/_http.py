@@ -17,7 +17,7 @@ from fastapi.background import BackgroundTasks
 from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.routing import Route
-from starlette.types import Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import tiss
 
@@ -36,6 +36,8 @@ _logger = logging.getLogger("tiss.server")
 _HTTP_SERVICE_UNAVAILABLE = 503
 _HTTP_TOO_MANY_REQUESTS = 429
 _HTTP_UNAUTHORIZED = 401
+_HTTP_CONTENT_TOO_LARGE = 413
+_DEFAULT_MAX_BODY_BYTES = 16 * 1024 * 1024
 _INVALID_KEY = {
     "erro": {
         "codigo": "chave_invalida",
@@ -54,6 +56,46 @@ class _MCPApp:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         await self.manager.handle_request(scope, receive, send)
+
+
+class _BodyLimit:
+    def __init__(self, app: ASGIApp, limit: int) -> None:
+        self.app = app
+        self.limit = limit
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            part = message.get("body", b"")
+            if len(body) + len(part) > self.limit:
+                await _error(
+                    _HTTP_CONTENT_TOO_LARGE,
+                    "corpo_muito_grande",
+                    "Corpo da requisição muito grande.",
+                )(scope, receive, send)
+                return
+            body.extend(part)
+            if not message.get("more_body", False):
+                break
+
+        replayed = False
+
+        async def replay() -> Message:
+            nonlocal replayed
+            if replayed:
+                return await receive()
+            replayed = True
+            raw = bytes(body)
+            body.clear()
+            return {"type": "http.request", "body": raw, "more_body": False}
+
+        await self.app(scope, replay, send)
 
 
 def _lifespan(*managers: Any) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
@@ -299,6 +341,10 @@ def create_app() -> FastAPI:
         lifespan=_lifespan(mcp_manager, open_data_manager),
     )
     app.middleware("http")(_request_context)
+    max_body = int(os.environ.get("TISS_MAX_BODY_BYTES", str(_DEFAULT_MAX_BODY_BYTES)))
+    if max_body <= 0:
+        raise ValueError("TISS_MAX_BODY_BYTES deve ser positivo.")
+    app.add_middleware(_BodyLimit, limit=max_body)
     app.middleware("http")(_security_headers)
     _register_ops(app)
     register_waitlist(app)
