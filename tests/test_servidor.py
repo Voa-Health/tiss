@@ -814,7 +814,14 @@ def test_http_mcp_parity_and_token_budgets(
         )
         assert not any("lista_de_espera" in name for name in tool_names)
         assert all(operation.route != "/v1/lista-de-espera" for operation in OPS)
-        assert client.get("/v1/limits").json() == LIMITS
+        limits = client.get("/v1/limits")
+        assert limits.json() == LIMITS
+        assert client.get("/v1/operadoras/999999").status_code == HTTP_NOT_FOUND
+        for response in (limits, client.get("/v1/inexistente")):
+            assert response.headers["x-content-type-options"] == "nosniff"
+            assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+            assert response.headers["content-type"] == "application/json"
+            assert "access-control-allow-credentials" not in response.headers
         assert client.post("/v1/validate", json={"xml": 3}).status_code == HTTP_UNPROCESSABLE
         for entrada in ({}, {"xml": "<mensagem/>", "lote": {}}):
             invalid = client.post("/v1/validate", json=entrada)
@@ -828,7 +835,6 @@ def test_http_mcp_parity_and_token_budgets(
             assert invalid.json()["erro"]["mensagem"] == (
                 "Informe exatamente um dos campos 'cnpj' ou 'cnes'."
             )
-        assert client.get("/v1/operadoras/999999").status_code == HTTP_NOT_FOUND
         assert client.get("/v1/operadoras/abc").status_code == HTTP_UNPROCESSABLE
         assert client.get("/v1/glosas/9999").status_code == HTTP_NOT_FOUND
         assert client.get("/v1/glosas/abc").status_code == HTTP_UNPROCESSABLE
