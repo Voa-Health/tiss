@@ -133,34 +133,63 @@ def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path, caplog, capsys):
         "vigencia_inicio": "2010-01-01",
         "vigencia_fim": "2025-04-30",
     }
-    republished_previous = {
+    republished_open_previous = {
         "tabela": "22",
-        "codigo": "22-republished",
+        "codigo": "22-republished-open",
         "termo": "Termo anterior",
         "vigencia_inicio": "2018-01-01",
-        "vigencia_fim": "2025-04-30",
+        "vigencia_fim": "",
+    }
+    republished_contiguous_previous = {
+        "tabela": "22",
+        "codigo": "22-republished-contiguous",
+        "termo": "Termo anterior",
+        "vigencia_inicio": "2018-01-01",
+        "vigencia_fim": "2025-05-31",
+    }
+    gap_previous = {
+        "tabela": "22",
+        "codigo": "22-gap",
+        "termo": "Termo anterior",
+        "vigencia_inicio": "2009-01-01",
+        "vigencia_fim": "2020-12-31",
     }
     previous_22 = [
         retained_22,
-        republished_previous,
-        *[
-            {"tabela": "22", "codigo": f"22-old-{index:02d}", "termo": f"Anterior {index}"}
-            for index in range(3)
-        ],
+        republished_open_previous,
+        republished_contiguous_previous,
+        gap_previous,
+        {"tabela": "22", "codigo": "22-old-00", "termo": "Anterior"},
     ]
     current_18 = [{"tabela": "18", "codigo": "18-new", "termo": "Novo"}]
-    republished_current = {
+    republished_open_current = {
         "tabela": "22",
-        "codigo": "22-republished",
+        "codigo": "22-republished-open",
+        "termo": "Termo republicado",
+        "vigencia_inicio": "2025-06-01",
+        "vigencia_fim": "",
+    }
+    republished_contiguous_current = {
+        "tabela": "22",
+        "codigo": "22-republished-contiguous",
+        "termo": "Termo republicado",
+        "vigencia_inicio": "2025-06-01",
+        "vigencia_fim": "",
+    }
+    gap_current = {
+        "tabela": "22",
+        "codigo": "22-gap",
         "termo": "Termo republicado",
         "vigencia_inicio": "2025-06-01",
         "vigencia_fim": "",
     }
     current_22 = [
-        republished_current,
+        republished_open_current,
+        republished_contiguous_current,
+        gap_current,
         *[
             {"tabela": "22", "codigo": f"22-new-{index:02d}", "termo": f"Novo {index}"}
-            for index in range(5)
+            for index in range(3)
         ],
     ]
     current = {"records": [*reversed(current_22), *current_18]}
@@ -170,18 +199,26 @@ def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path, caplog, capsys):
     preserved = preserve_shrunk_tables(current, previous)
 
     assert preserved == ["18"]
-    assert "Mantidos 4 códigos TUSS ausentes na fonte ANS" in caplog.text
+    assert "Mantidos 2 códigos TUSS ausentes na fonte ANS" in caplog.text
     records_by_key = {(record["tabela"], record["codigo"]): record for record in current["records"]}
     assert len(records_by_key) == len(current["records"])
     assert all(records_by_key[("18", record["codigo"])] == record for record in previous_18)
     assert ("18", "18-new") not in records_by_key
     assert records_by_key[("22", retained_22["codigo"])] == retained_22
-    assert all(records_by_key[("22", record["codigo"])] == record for record in previous_22[2:])
-    assert records_by_key[("22", "22-republished")] == {
-        **republished_current,
+    assert all(
+        records_by_key[("22", record["codigo"])] == record
+        for record in (retained_22, previous_22[-1])
+    )
+    assert records_by_key[("22", "22-republished-open")] == {
+        **republished_open_current,
         "vigencia_inicio": "2018-01-01",
     }
-    assert all(records_by_key[("22", record["codigo"])] == record for record in current_22[1:])
+    assert records_by_key[("22", "22-republished-contiguous")] == {
+        **republished_contiguous_current,
+        "vigencia_inicio": "2018-01-01",
+    }
+    assert records_by_key[("22", "22-gap")] == gap_current
+    assert all(records_by_key[("22", record["codigo"])] == record for record in current_22[3:])
     record_keys = [(record["tabela"], record["codigo"]) for record in current["records"]]
     assert record_keys == sorted(record_keys, key=lambda key: (int(key[0]), key[1]))
 

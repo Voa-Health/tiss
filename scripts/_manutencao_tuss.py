@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import logging
 import zipfile
 from pathlib import Path
@@ -184,8 +185,24 @@ def preserve_shrunk_tables(
                 continue
             old_start = old_record.get("vigencia_inicio") or ""
             new_start = new_record.get("vigencia_inicio") or ""
-            if old_start and (not new_start or old_start < new_start):
-                new_record["vigencia_inicio"] = old_start
+            if not old_start or not new_start:
+                continue
+            try:
+                old_start_date = datetime.date.fromisoformat(old_start)
+                new_start_date = datetime.date.fromisoformat(new_start)
+            except (TypeError, ValueError):
+                continue
+            if old_start_date >= new_start_date:
+                continue
+            old_end = old_record.get("vigencia_fim") or ""
+            if old_end:
+                try:
+                    old_end_date = datetime.date.fromisoformat(old_end)
+                except (TypeError, ValueError):
+                    continue
+                if old_end_date < new_start_date - datetime.timedelta(days=1):
+                    continue
+            new_record["vigencia_inicio"] = old_start
 
     records = list(records_by_key.values())
     records.sort(key=lambda record: (_table_sort_key(record["tabela"]), record["codigo"]))
