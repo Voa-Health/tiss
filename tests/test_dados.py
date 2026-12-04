@@ -10,7 +10,7 @@ import pytest
 from conftest import ROOT
 
 from scripts import _manutencao_glosa, manutencao
-from scripts._manutencao_tuss import bake_tuss_archive
+from scripts._manutencao_tuss import bake_tuss_archive, preserve_shrunk_tables
 from tiss import dominio, glosa, operadoras
 from tiss._schema import (
     PINNED_PROVENANCE,
@@ -117,6 +117,29 @@ def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path):
         "vigencia_inicio": "2012-10-10",
         "vigencia_fim": "",
     }
+
+    previous_18 = [
+        {"tabela": "18", "codigo": f"18-old-{index:02d}", "termo": f"Anterior {index}"}
+        for index in range(20)
+    ]
+    previous_22 = [
+        {"tabela": "22", "codigo": f"22-old-{index:02d}", "termo": f"Anterior {index}"}
+        for index in range(5)
+    ]
+    current_18 = [{"tabela": "18", "codigo": "18-new", "termo": "Novo"}]
+    current_22 = [
+        {"tabela": "22", "codigo": f"22-new-{index:02d}", "termo": f"Novo {index}"}
+        for index in range(6)
+    ]
+    current = {"records": [*current_22, *current_18]}
+    previous = {"records": [*reversed(previous_22), *reversed(previous_18)]}
+
+    preserved = preserve_shrunk_tables(current, previous)
+
+    assert preserved == ["18"]
+    assert [(record["tabela"], record["codigo"]) for record in current["records"]] == [
+        ("18", f"18-old-{index:02d}") for index in range(20)
+    ] + [("22", f"22-new-{index:02d}") for index in range(6)]
 
 
 def test_packaged_data_and_catalog_glosas():

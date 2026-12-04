@@ -142,6 +142,37 @@ def _finalise(records: list[dict[str, Any]], *, table_ids: list[str]) -> dict[st
     }
 
 
+def preserve_shrunk_tables(
+    dataset: dict[str, Any],
+    previous: dict[str, Any],
+    *,
+    min_ratio: float = 0.9,
+) -> list[str]:
+    records = dataset.get("records", [])
+    previous_records = previous.get("records", [])
+    preserved: list[str] = []
+
+    for table in TABLE_LABELS:
+        old_rows = [record for record in previous_records if record["tabela"] == table]
+        new_rows = [record for record in records if record["tabela"] == table]
+        previous_count = len(old_rows)
+        new_count = len(new_rows)
+        if previous_count and new_count < min_ratio * previous_count:
+            records = [record for record in records if record["tabela"] != table]
+            records.extend(old_rows)
+            preserved.append(table)
+            logging.warning(
+                "Tabela TUSS %s encolheu de %d para %d registros; mantidos os registros anteriores",
+                table,
+                previous_count,
+                new_count,
+            )
+
+    records.sort(key=lambda record: (_table_sort_key(record["tabela"]), record["codigo"]))
+    dataset["records"] = records
+    return preserved
+
+
 def write_dataset(dataset: dict[str, Any], out_path: Path) -> None:
     write_json(out_path, dataset)
 

@@ -46,6 +46,7 @@ if __package__:
         _parse_table_arg,
         bake_table,
         bake_tuss_archive,
+        preserve_shrunk_tables,
         write_dataset,
     )
 else:
@@ -77,6 +78,7 @@ else:
         _parse_table_arg,
         bake_table,
         bake_tuss_archive,
+        preserve_shrunk_tables,
         write_dataset,
     )
 
@@ -426,7 +428,16 @@ def main(argv: list[str] | None = None) -> int:
                 shutil.copy2(path, args.out / path.name)
         return 0
     if args.pda_zip:
-        write_dataset(bake_tuss_archive(args.pda_zip), args.out)
+        dataset = bake_tuss_archive(args.pda_zip)
+        if args.out.exists():
+            previous = json.loads(args.out.read_text(encoding="utf-8"))
+            preserved = preserve_shrunk_tables(dataset, previous)
+            for table in preserved:
+                print(
+                    f"::warning::Tabela TUSS {table} encolheu na fonte ANS; "
+                    "mantidos os registros anteriores"
+                )
+        write_dataset(dataset, args.out)
         return 0
     if not args.tables:
         parser.error("informe --pda-zip ou --table")
