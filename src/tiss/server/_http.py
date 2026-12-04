@@ -14,7 +14,8 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.background import BackgroundTasks
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
@@ -156,6 +157,13 @@ async def _request_context(request: Request, call_next: Any) -> Any:
         CURRENT_CONTEXT.reset(context_token)
 
 
+async def _security_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+
 async def _input(request: Request, operation: Any) -> dict[str, Any]:
     content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if content_type == "application/xml":
@@ -291,6 +299,7 @@ def create_app() -> FastAPI:
         lifespan=_lifespan(mcp_manager, open_data_manager),
     )
     app.middleware("http")(_request_context)
+    app.middleware("http")(_security_headers)
     _register_ops(app)
     register_waitlist(app)
     register_rejection_map(app)

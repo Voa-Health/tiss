@@ -1,11 +1,22 @@
 import path from "node:path";
 import type { NextConfig } from "next";
-import { docsPageUrl, site, tutorialUrl } from "./lib/site";
+import { docsPageUrl, site, tutorialUrl } from "./lib/site.ts";
 
 const localApi = process.env.TISS_API_LOCAL;
 const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(process.cwd(), ".."),
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
   },
   async redirects() {
     return [

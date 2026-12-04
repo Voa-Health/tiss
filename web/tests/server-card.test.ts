@@ -2,8 +2,21 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import serverMetadata from "../../server.json" with { type: "json" };
 import { GET } from "../app/.well-known/mcp/server-card.json/route.ts";
+import config from "../next.config.ts";
 
 describe("MCP server card", () => {
+  it("keeps discovery public without credentials alongside web security headers", async () => {
+    const rules = await config.headers?.();
+    assert.deepEqual(rules?.find(({ source }) => source === "/:path*")?.headers, [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    ]);
+    const response = GET();
+    assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+    assert.equal(response.headers.get("Access-Control-Allow-Credentials"), null);
+    assert.equal(response.headers.get("Set-Cookie"), null);
+  });
+
   it("serves the package metadata and both remote endpoints", async () => {
     const response = GET();
     const card = await response.json();
