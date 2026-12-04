@@ -143,6 +143,14 @@ def _finalise(records: list[dict[str, Any]], *, table_ids: list[str]) -> dict[st
     }
 
 
+def _source_record_counts(records: list[dict[str, Any]]) -> dict[str, int]:
+    counts = {table: 0 for table in TABLE_LABELS}
+    for record in records:
+        table = record["tabela"]
+        counts[table] = counts.get(table, 0) + 1
+    return counts
+
+
 def preserve_shrunk_tables(
     dataset: dict[str, Any],
     previous: dict[str, Any],
@@ -151,6 +159,17 @@ def preserve_shrunk_tables(
 ) -> list[str]:
     records = dataset.get("records", [])
     previous_records = previous.get("records", [])
+    source_records = dataset.get("source_records")
+    source_counts = _source_record_counts(records)
+    if not isinstance(source_records, dict):
+        source_records = source_counts
+        dataset["source_records"] = source_records
+    else:
+        for table, count in source_counts.items():
+            source_records.setdefault(table, count)
+    previous_source_records = previous.get("source_records")
+    if not isinstance(previous_source_records, dict):
+        previous_source_records = {}
     records_by_key = {(record["tabela"], record["codigo"]): record for record in records}
     preserved: list[str] = []
     retained_count = 0
@@ -158,8 +177,8 @@ def preserve_shrunk_tables(
     for table in TABLE_LABELS:
         old_rows = [record for record in previous_records if record["tabela"] == table]
         new_rows = [record for record in records if record["tabela"] == table]
-        previous_count = len(old_rows)
-        new_count = len(new_rows)
+        previous_count = previous_source_records.get(table, len(old_rows))
+        new_count = source_records.get(table, len(new_rows))
         if previous_count and new_count < min_ratio * previous_count:
             records_by_key = {
                 key: record for key, record in records_by_key.items() if key[0] != table
@@ -174,6 +193,7 @@ def preserve_shrunk_tables(
                 previous_count,
                 new_count,
             )
+            source_records[table] = previous_count
             continue
 
         for old_record in old_rows:
@@ -235,7 +255,9 @@ def bake_tuss_archive(archive: Path) -> dict[str, Any]:
     if set(table_ids) != set(TABLE_LABELS):
         missing = sorted(set(TABLE_LABELS) - set(table_ids))
         raise ValueError(f"Tabelas TUSS ausentes no arquivo ANS: {missing}")
-    return _finalise(records, table_ids=table_ids)
+    dataset = _finalise(records, table_ids=table_ids)
+    dataset["source_records"] = _source_record_counts(records)
+    return dataset
 
 
 def _parse_table_arg(value: str) -> tuple[str, Path]:

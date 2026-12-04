@@ -113,6 +113,7 @@ def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path, caplog, capsys):
     dataset = bake_tuss_archive(archive)
 
     assert set(dataset["tables"]) == {"18", "19", "20", "22"}
+    assert dataset["source_records"] == {"18": 1, "19": 1, "20": 1, "22": 1}
     assert dataset["records"][0] == {
         "tabela": "18",
         "codigo": "001",
@@ -192,8 +193,14 @@ def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path, caplog, capsys):
             for index in range(3)
         ],
     ]
-    current = {"records": [*reversed(current_22), *current_18]}
-    previous = {"records": [*reversed(previous_22), *reversed(previous_18)]}
+    current = {
+        "records": [*reversed(current_22), *current_18],
+        "source_records": {"18": 1, "22": 6},
+    }
+    previous = {
+        "records": [*reversed(previous_22), *reversed(previous_18)],
+        "source_records": {"18": 20, "22": 5},
+    }
 
     caplog.set_level("INFO")
     preserved = preserve_shrunk_tables(current, previous)
@@ -236,6 +243,43 @@ def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path, caplog, capsys):
         "::warning::Tabela TUSS 18 encolheu na fonte ANS; mantidos os registros anteriores"
     ]
     assert caplog.text.count("Mantidos 1 códigos TUSS ausentes na fonte ANS") == 1
+    _assert_tuss_source_counts()
+
+
+def _assert_tuss_source_counts():
+    previous_records = [
+        {"tabela": "18", "codigo": f"18-{index:03d}", "termo": f"Anterior {index}"}
+        for index in range(150)
+    ]
+    previous = {
+        "records": previous_records,
+        "source_records": {"18": 100},
+    }
+    current_95_records = [
+        {"tabela": "18", "codigo": f"18-{index:03d}", "termo": f"Atual {index}"}
+        for index in range(95)
+    ]
+    current_95 = {"records": current_95_records, "source_records": {"18": 95}}
+
+    assert preserve_shrunk_tables(current_95, previous) == []
+    assert len(current_95["records"]) == 150
+    records_by_key = {
+        record["codigo"]: record for record in current_95["records"] if record["tabela"] == "18"
+    }
+    assert records_by_key["18-000"] == current_95_records[0]
+    assert records_by_key["18-149"] == previous_records[-1]
+    assert current_95["source_records"]["18"] == 95
+
+    current_80 = {
+        "records": [
+            {"tabela": "18", "codigo": f"18-{index:03d}", "termo": f"Nova fonte {index}"}
+            for index in range(80)
+        ],
+        "source_records": {"18": 80},
+    }
+    assert preserve_shrunk_tables(current_80, previous) == ["18"]
+    assert current_80["records"] == previous_records
+    assert current_80["source_records"]["18"] == 100
 
 
 def test_packaged_data_and_catalog_glosas():
