@@ -9,7 +9,7 @@ from zipfile import ZipFile
 import pytest
 from conftest import ROOT
 
-from scripts import _manutencao_glosa, manutencao
+from scripts import _manutencao_ans, _manutencao_glosa, manutencao
 from scripts._manutencao_tuss import bake_tuss_archive, preserve_shrunk_tables
 from tiss import dominio, glosa, operadoras
 from tiss._schema import (
@@ -24,7 +24,7 @@ from tiss.tuss._index import TussIndex, content_tokens, fold, is_vigente
 
 
 def test_tuss_lookup_search_and_copy_contract():
-    assert info()["records"] == 68_022
+    assert info()["records"] >= 68_022
     assert {row["tabela"] for row in tables()} == {"18", "19", "20", "22"}
     assert lookup("10101012", tabela="22")
     assert search("ressonância magnética", tabela="22")
@@ -37,7 +37,7 @@ def test_tuss_lookup_search_and_copy_contract():
         search("")
 
 
-def test_tuss_bake_and_index_are_deterministic(tmp_path):
+def test_tuss_bake_and_index_are_deterministic(tmp_path, caplog, capsys):
     fixtures = ROOT / "tests/fixtures"
     tables = {name: fixtures / f"tuss_curated_t{name}.csv" for name in ("18", "19", "20", "22")}
     baked = tmp_path / "baked.json"
@@ -82,10 +82,14 @@ def test_tuss_bake_and_index_are_deterministic(tmp_path):
 
     assert manutencao.main(["gitbook", str(destination)]) == 0
     assert {page.name: page.read_bytes() for page in pages} == first_run
-    _assert_tuss_bake_archive_accepts_ans_columns(tmp_path)
+    _assert_tuss_bake_archive_accepts_ans_columns(tmp_path, caplog, capsys)
 
 
-def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path):
+def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path, caplog, capsys):
+    assert _manutencao_ans.DOMAIN_OUT == ROOT / "src/tiss/dominio/_data/domain.json"
+    assert _manutencao_ans.HEALTHPLANS_OUT == ROOT / "src/tiss/operadoras/_data/healthplans.json"
+    assert _manutencao_ans.GLOSA_OUT == ROOT / "src/tiss/_data/glosas.json"
+
     archive = tmp_path / "pda.zip"
     source_tables = {
         "pda-049-tabela_18.csv": (
@@ -122,24 +126,79 @@ def _assert_tuss_bake_archive_accepts_ans_columns(tmp_path):
         {"tabela": "18", "codigo": f"18-old-{index:02d}", "termo": f"Anterior {index}"}
         for index in range(20)
     ]
+    retained_22 = {
+        "tabela": "22",
+        "codigo": "22-retained",
+        "termo": "Anterior retido",
+        "vigencia_inicio": "2010-01-01",
+        "vigencia_fim": "2025-04-30",
+    }
+    republished_previous = {
+        "tabela": "22",
+        "codigo": "22-republished",
+        "termo": "Termo anterior",
+        "vigencia_inicio": "2018-01-01",
+        "vigencia_fim": "2025-04-30",
+    }
     previous_22 = [
-        {"tabela": "22", "codigo": f"22-old-{index:02d}", "termo": f"Anterior {index}"}
-        for index in range(5)
+        retained_22,
+        republished_previous,
+        *[
+            {"tabela": "22", "codigo": f"22-old-{index:02d}", "termo": f"Anterior {index}"}
+            for index in range(3)
+        ],
     ]
     current_18 = [{"tabela": "18", "codigo": "18-new", "termo": "Novo"}]
+    republished_current = {
+        "tabela": "22",
+        "codigo": "22-republished",
+        "termo": "Termo republicado",
+        "vigencia_inicio": "2025-06-01",
+        "vigencia_fim": "",
+    }
     current_22 = [
-        {"tabela": "22", "codigo": f"22-new-{index:02d}", "termo": f"Novo {index}"}
-        for index in range(6)
+        republished_current,
+        *[
+            {"tabela": "22", "codigo": f"22-new-{index:02d}", "termo": f"Novo {index}"}
+            for index in range(5)
+        ],
     ]
-    current = {"records": [*current_22, *current_18]}
+    current = {"records": [*reversed(current_22), *current_18]}
     previous = {"records": [*reversed(previous_22), *reversed(previous_18)]}
 
+    caplog.set_level("INFO")
     preserved = preserve_shrunk_tables(current, previous)
 
     assert preserved == ["18"]
-    assert [(record["tabela"], record["codigo"]) for record in current["records"]] == [
-        ("18", f"18-old-{index:02d}") for index in range(20)
-    ] + [("22", f"22-new-{index:02d}") for index in range(6)]
+    assert "Mantidos 4 códigos TUSS ausentes na fonte ANS" in caplog.text
+    records_by_key = {(record["tabela"], record["codigo"]): record for record in current["records"]}
+    assert len(records_by_key) == len(current["records"])
+    assert all(records_by_key[("18", record["codigo"])] == record for record in previous_18)
+    assert ("18", "18-new") not in records_by_key
+    assert records_by_key[("22", retained_22["codigo"])] == retained_22
+    assert all(records_by_key[("22", record["codigo"])] == record for record in previous_22[2:])
+    assert records_by_key[("22", "22-republished")] == {
+        **republished_current,
+        "vigencia_inicio": "2018-01-01",
+    }
+    assert all(records_by_key[("22", record["codigo"])] == record for record in current_22[1:])
+    record_keys = [(record["tabela"], record["codigo"]) for record in current["records"]]
+    assert record_keys == sorted(record_keys, key=lambda key: (int(key[0]), key[1]))
+
+    out_path = tmp_path / "tuss.json"
+    cli_previous = {
+        "records": [
+            *previous_18,
+            {"tabela": "22", "codigo": "22-cli-retained", "termo": "Anterior"},
+        ]
+    }
+    out_path.write_text(json.dumps(cli_previous), encoding="utf-8")
+    caplog.clear()
+    assert manutencao.main(["tuss", "--pda-zip", str(archive), "--out", str(out_path)]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "::warning::Tabela TUSS 18 encolheu na fonte ANS; mantidos os registros anteriores"
+    ]
+    assert caplog.text.count("Mantidos 1 códigos TUSS ausentes na fonte ANS") == 1
 
 
 def test_packaged_data_and_catalog_glosas():

@@ -19,8 +19,8 @@ else:
     from _manutencao_common import read_csv, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
-DOMAIN_OUT = ROOT / "src/tiss/_data/domain.json"
-HEALTHPLANS_OUT = ROOT / "src/tiss/_data/healthplans.json"
+DOMAIN_OUT = ROOT / "src/tiss/dominio/_data/domain.json"
+HEALTHPLANS_OUT = ROOT / "src/tiss/operadoras/_data/healthplans.json"
 GLOSA_OUT = ROOT / "src/tiss/_data/glosas.json"
 GLOSA_DOMAIN = DOMAIN_OUT
 

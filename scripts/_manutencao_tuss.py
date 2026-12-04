@@ -150,7 +150,9 @@ def preserve_shrunk_tables(
 ) -> list[str]:
     records = dataset.get("records", [])
     previous_records = previous.get("records", [])
+    records_by_key = {(record["tabela"], record["codigo"]): record for record in records}
     preserved: list[str] = []
+    retained_count = 0
 
     for table in TABLE_LABELS:
         old_rows = [record for record in previous_records if record["tabela"] == table]
@@ -158,8 +160,12 @@ def preserve_shrunk_tables(
         previous_count = len(old_rows)
         new_count = len(new_rows)
         if previous_count and new_count < min_ratio * previous_count:
-            records = [record for record in records if record["tabela"] != table]
-            records.extend(old_rows)
+            records_by_key = {
+                key: record for key, record in records_by_key.items() if key[0] != table
+            }
+            records_by_key.update(
+                {(record["tabela"], record["codigo"]): record for record in old_rows}
+            )
             preserved.append(table)
             logging.warning(
                 "Tabela TUSS %s encolheu de %d para %d registros; mantidos os registros anteriores",
@@ -167,9 +173,25 @@ def preserve_shrunk_tables(
                 previous_count,
                 new_count,
             )
+            continue
 
+        for old_record in old_rows:
+            key = (old_record["tabela"], old_record["codigo"])
+            new_record = records_by_key.get(key)
+            if new_record is None:
+                records_by_key[key] = old_record
+                retained_count += 1
+                continue
+            old_start = old_record.get("vigencia_inicio") or ""
+            new_start = new_record.get("vigencia_inicio") or ""
+            if old_start and (not new_start or old_start < new_start):
+                new_record["vigencia_inicio"] = old_start
+
+    records = list(records_by_key.values())
     records.sort(key=lambda record: (_table_sort_key(record["tabela"]), record["codigo"]))
     dataset["records"] = records
+    if retained_count:
+        logging.info("Mantidos %d códigos TUSS ausentes na fonte ANS", retained_count)
     return preserved
 
 
