@@ -205,7 +205,10 @@ def preserve_shrunk_tables(
                 continue
             old_start = old_record.get("vigencia_inicio") or ""
             new_start = new_record.get("vigencia_inicio") or ""
-            if not old_start or not new_start:
+            if not old_start:
+                continue
+            if not new_start:
+                new_record["vigencia_inicio"] = old_start
                 continue
             try:
                 old_start_date = datetime.date.fromisoformat(old_start)
