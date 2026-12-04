@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import io
 import json
 import zipfile
 from pathlib import Path
@@ -11,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from scripts._manutencao_rede import bake_rede
-from tiss import rede
+from tiss import _dados_remotos, rede
 from tiss.operadoras import lookup
 from tiss.server._http import create_app
 from tiss.server._ops import OPS, token_estimate
@@ -125,6 +128,48 @@ def test_rede_download_cache_offline_e_hash_invalido(
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache-invalido"))
     with pytest.raises(rede.RedeIndisponivel, match="não corresponde"):
         rede._caminho_banco()
+
+    for compactado in (True, False):
+        destino = tmp_path / str(compactado)
+        destino.mkdir()
+        with monkeypatch.context() as context:
+            _check_interrupcao_por_tamanho(compactado, destino, context)
+
+
+def _check_interrupcao_por_tamanho(
+    compactado: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bruto = b"0123456789" * 16
+    pacote = gzip.compress(bruto)
+    manifesto = {
+        "url": "https://example.org/dados.gz",
+        "sha256": hashlib.sha256(pacote).hexdigest(),
+        "sqlite_sha256": hashlib.sha256(bruto).hexdigest(),
+        "tamanho": 8 if compactado else len(pacote),
+        "sqlite_tamanho": len(bruto) if compactado else 8,
+    }
+    leituras: list[int] = []
+
+    class Origem(io.BytesIO):
+        def read(self, size: int = -1) -> bytes:
+            bloco = super().read(size)
+            leituras.append(len(bloco))
+            return bloco
+
+    monkeypatch.setattr(_dados_remotos, "_CHUNK_SIZE", 8)
+    if compactado:
+        monkeypatch.setattr(_dados_remotos, "urlopen", lambda *a, **kw: Origem(pacote))
+    else:
+        monkeypatch.setattr(_dados_remotos, "urlopen", lambda *a, **kw: io.BytesIO(pacote))
+        monkeypatch.setattr(_dados_remotos.gzip, "open", lambda *a, **kw: Origem(bruto))
+
+    with pytest.raises(rede.RedeIndisponivel, match="não corresponde"):
+        _dados_remotos.baixar_verificado(
+            tmp_path / "rede.sqlite", manifesto, rede.RedeIndisponivel, "rede"
+        )
+
+    assert leituras == [8, 1]
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_rede_rotas_http(

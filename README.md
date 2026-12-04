@@ -321,6 +321,10 @@ chamada com chave entra no uso da organização, por operação e por chave.
 Auto-hospedado, sem `TISS_BACKEND_URL` e `TISS_SERVICE_SECRET`, o
 servidor não exige chave.
 
+A API HTTP e o MCP sobre HTTP aceitam corpos de até 16 MiB por padrão.
+Em instalações próprias, ajuste o limite em bytes com `TISS_MAX_BODY_BYTES`;
+o proxy ou a plataforma de hospedagem pode impor um limite menor.
+
 O serviço não armazena nem registra payloads e não os usa para treinar modelos.
 Quando ativada por `POSTHOG_KEY`, a telemetria agregada contém operação,
 códigos de achados, registro ANS, versão TISS e data, sem e-mail. Envie

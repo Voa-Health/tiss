@@ -12,8 +12,10 @@ from urllib.parse import unquote, urlparse
 from mcp.server.lowlevel import Server
 from mcp.server.lowlevel.helper_types import ReadResourceContents
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.shared.exceptions import McpError
 from mcp.types import (
     CallToolResult,
+    ErrorData,
     GetPromptResult,
     Prompt,
     PromptArgument,
@@ -38,6 +40,7 @@ from ._docs import _load_readme
 from ._mcp_data import RESOURCE_DEFINITIONS, RESOURCE_TEMPLATE_DEFINITIONS
 from ._ops import OPS, call, render_api_docs
 from ._prompts import PROMPTS
+from ._quota import admit
 
 _PAGE_SIZE = 200
 _HTTP_ERROR_START = 400
@@ -144,6 +147,9 @@ _RESOURCE_LOADERS = {
         resource["mime_type"],
     )
     for resource in RESOURCE_DEFINITIONS
+}
+_RESOURCE_SCOPES = {
+    "tiss://sadt/catalogo": next(op.scope for op in OPS if op.name == "sadt_catalog"),
 }
 
 
@@ -347,6 +353,12 @@ def create_server(
     @server.read_resource()  # type: ignore[no-untyped-call,untyped-decorator]
     async def read_resource(uri: Any) -> list[ReadResourceContents]:
         value = str(uri)
+        denied = await asyncio.to_thread(
+            admit, "mcp_read_resource", context() or CallContext(), _RESOURCE_SCOPES.get(value)
+        )
+        if denied is not None:
+            status, result = denied
+            raise McpError(ErrorData(code=status, message=result["erro"]["mensagem"], data=result))
         resource = loaders.get(value)
         if resource is None:
             for template in templates:

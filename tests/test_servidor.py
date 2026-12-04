@@ -72,10 +72,85 @@ HTTP_UNAUTHORIZED = 401
 HTTP_PAYMENT_REQUIRED = 402
 HTTP_FORBIDDEN = 403
 HTTP_NOT_FOUND = 404
+HTTP_CONTENT_TOO_LARGE = 413
 HTTP_TOO_MANY = 429
 HTTP_UNPROCESSABLE = 422
 HTTP_UNAVAILABLE = 503
 PROTOCOL_NUMBER_LENGTH = 12
+
+
+def _check_request_body_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TISS_MAX_BODY_BYTES", "16")
+
+    async def check() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_app()), base_url="http://test"
+        ) as client:
+            for path, content_type in (
+                ("/v1/validate", "application/xml"),
+                ("/v1/validate", "application/json"),
+                ("/mcp", "application/json"),
+                ("/mcp/open-data", "application/json"),
+            ):
+
+                async def chunks() -> Any:
+                    yield b"x" * 16
+                    yield b"\xff"
+                    pytest.fail("O corpo continuou sendo lido após ultrapassar o limite.")
+
+                response = await client.post(
+                    path,
+                    content=chunks(),
+                    headers={"Content-Type": content_type, "Content-Length": "16"},
+                )
+                assert response.status_code == HTTP_CONTENT_TOO_LARGE
+                assert response.json()["erro"]["codigo"] == "corpo_muito_grande"
+
+            response = await client.get("/v1/limits")
+            assert response.status_code == HTTP_OK
+
+    asyncio.run(check())
+
+
+def _check_mcp_resource_admission(tiss_service: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    tiss_service.add_key("sk_voa_no_scopes", scopes=["tiss:build"])
+    counter_calls: list[str] = []
+    monkeypatch.setattr(_quota, "_counter", lambda key, ttl: counter_calls.append(key) or 1)
+    with TestClient(create_app()) as client:
+
+        def request(
+            method: str, params: dict[str, Any], key: str | None = None, path: str = "/mcp"
+        ) -> Any:
+            headers = {"Accept": "application/json, text/event-stream"}
+            if key is not None:
+                headers["Authorization"] = f"Bearer {key}"
+            response = client.post(
+                path,
+                headers=headers,
+                json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+            )
+            assert response.status_code == HTTP_OK
+            return response.json()
+
+        params = {"uri": "tiss://sadt/catalogo"}
+        assert request("resources/list", {})["result"]["resources"]
+        assert request("resources/read", params)["error"]["code"] == HTTP_UNAUTHORIZED
+        assert (
+            request("resources/read", params, "sk_voa_no_scopes")["error"]["code"] == HTTP_FORBIDDEN
+        )
+        assert not counter_calls
+
+        result = request("resources/read", params, "sk_voa_verified", "/mcp/open-data")
+        assert result["result"]["contents"]
+        assert len(counter_calls) == 1
+        request("tools/call", {"name": "tiss_sadt_catalog", "arguments": {}}, "sk_voa_verified")
+        assert len(counter_calls) == 2
+        assert len(set(counter_calls)) == 1
+
+        monkeypatch.setattr(_quota, "_counter", lambda key, ttl: 1001)
+        result = request("resources/read", params, "sk_voa_verified")
+        assert result["error"]["code"] == HTTP_TOO_MANY
+    _usage.wait(5)
 
 
 def _check_open_data_contract(path: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -732,6 +807,10 @@ def test_http_mcp_parity_and_token_budgets(
     tiss_service,
 ):
     """Compara respostas HTTP, MCP e os limites de tokens."""
+    with monkeypatch.context() as context:
+        _check_request_body_limit(context)
+    with monkeypatch.context() as context:
+        _check_mcp_resource_admission(tiss_service, context)
 
     def missing_metadata(package: str) -> Any:
         raise PackageNotFoundError(package)
