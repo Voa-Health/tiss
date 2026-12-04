@@ -432,9 +432,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.out.exists():
             previous = json.loads(args.out.read_text(encoding="utf-8"))
             preserved = preserve_shrunk_tables(dataset, previous)
-            for table in preserved:
+            if len(preserved) == 1:
                 print(
-                    f"::warning::Tabela TUSS {table} encolheu na fonte ANS; "
+                    f"::warning::Tabela TUSS {preserved[0]} encolheu na fonte ANS; "
+                    "mantidos os registros anteriores"
+                )
+            elif preserved:
+                print(
+                    f"::warning::Tabelas TUSS {', '.join(preserved)} encolheram na fonte ANS; "
                     "mantidos os registros anteriores"
                 )
         write_dataset(dataset, args.out)
