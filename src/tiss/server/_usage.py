@@ -27,15 +27,18 @@ _worker: threading.Thread | None = None
 def record(access: Access, operation: str, kind: str, occurred_at: dt.datetime) -> None:
     """Enfileire o evento da chamada; o envio acontece fora da resposta."""
     global _worker  # noqa: PLW0603
-    if not access.key_id or not configured():
+    if not configured() or not (access.key_id or access.usage_grant_id):
         return
     event: dict[str, object] = {
         "source_event_id": uuid.uuid4().hex,
-        "key_id": access.key_id,
         "kind": kind,
         "occurred_at": occurred_at.isoformat(),
         "metadata": {"operation": operation},
     }
+    if access.key_id:
+        event["key_id"] = access.key_id
+    else:
+        event["grant_id"] = access.usage_grant_id
     with _lock:
         _pending.append((event, 0))
         if _worker is None:

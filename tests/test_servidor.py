@@ -147,7 +147,11 @@ def _check_open_data_auth(token: str | None, monkeypatch: pytest.MonkeyPatch) ->
         seen.append(bearer)
         if bearer == "oauth-test-revoked":
             raise ServiceError(HTTP_UNAUTHORIZED)
-        return {"organization": {"id": "synthetic-org"}, "tier": "login"}
+        return {
+            "organization": {"id": "synthetic-org"},
+            "tier": "login",
+            "usage_grant_id": "synthetic-grant" if bearer == "oauth-test-active" else None,
+        }
 
     _keys.clear_cache()
     _service.set_get_transport(identity)
@@ -163,6 +167,13 @@ def _check_open_data_auth(token: str | None, monkeypatch: pytest.MonkeyPatch) ->
     headers = {"Accept": "application/json, text/event-stream"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    usage_events: list[dict[str, Any]] = []
+
+    def report_usage(path: str, body: dict[str, Any]) -> None:
+        assert path == "/tiss/service/usage"
+        usage_events.extend(body["events"])
+
+    monkeypatch.setattr(_usage, "post", report_usage)
     try:
         with TestClient(create_app()) as client:
             for _ in range(2):
@@ -178,7 +189,7 @@ def _check_open_data_auth(token: str | None, monkeypatch: pytest.MonkeyPatch) ->
                 )
                 expected = (
                     HTTP_OK
-                    if token in {"oauth-test-active", "sk_voa_subset"}
+                    if token in {"oauth-test-active", "oauth-test-internal", "sk_voa_subset"}
                     else HTTP_UNAUTHORIZED
                 )
                 assert response.status_code == expected
@@ -190,12 +201,12 @@ def _check_open_data_auth(token: str | None, monkeypatch: pytest.MonkeyPatch) ->
             if token and not token.startswith("sk_"):
                 assert client.post("/mcp", headers=headers).status_code == HTTP_UNAUTHORIZED
                 assert seen == [token]
-            if token == "oauth-test-active":
+            assert usage_events == []
+            if token in {"oauth-test-active", "oauth-test-internal"}:
                 counter_calls: list[str] = []
                 monkeypatch.setattr(
                     _quota, "_counter", lambda key, ttl: counter_calls.append(key) or 1
                 )
-                monkeypatch.setattr(_usage, "post", lambda *args: pytest.fail("OAuth usage event"))
                 response = client.post(
                     "/mcp/open-data",
                     headers=headers,
@@ -208,6 +219,23 @@ def _check_open_data_auth(token: str | None, monkeypatch: pytest.MonkeyPatch) ->
                 )
                 assert not response.json()["result"]["isError"]
                 assert len(counter_calls) == 1
+                _usage.wait(5)
+                if token == "oauth-test-active":
+                    (event,) = usage_events
+                    assert set(event) == {
+                        "source_event_id",
+                        "grant_id",
+                        "kind",
+                        "occurred_at",
+                        "metadata",
+                    }
+                    assert (event["grant_id"], event["kind"]) == (
+                        "synthetic-grant",
+                        "tiss_api_call",
+                    )
+                    assert event["metadata"] == {"operation": "sadt_catalog"}
+                else:
+                    assert usage_events == []
     finally:
         _service.set_get_transport(None)
         set_transport(None)
@@ -1078,7 +1106,13 @@ def test_keys_usage_tiers_telemetry_and_privacy(monkeypatch, caplog, tiss_servic
     for path in ["/mcp", "/mcp/open-data"]:
         with monkeypatch.context() as context:
             _check_open_data_contract(path, context)
-    for token in [None, "oauth-test-active", "oauth-test-revoked", "sk_voa_subset"]:
+    for token in [
+        None,
+        "oauth-test-active",
+        "oauth-test-internal",
+        "oauth-test-revoked",
+        "sk_voa_subset",
+    ]:
         with monkeypatch.context() as context:
             _check_open_data_auth(token, context)
     set_transport(None)

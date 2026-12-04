@@ -52,6 +52,7 @@ class Access:
     tier: str
     scopes: frozenset[str]
     billing: Billing | None = None
+    usage_grant_id: str | None = None
 
 
 def _billing(value: Any) -> Billing | None:

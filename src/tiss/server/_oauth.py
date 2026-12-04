@@ -39,6 +39,7 @@ def resolve(token: str) -> Access | None:
             or data.get("tier") not in TIER_LIMITS
         ):
             raise ServiceError(503)
+        usage_grant_id = data.get("usage_grant_id")
         access = Access(
             key_id="",
             org=str(data["organization"]["id"]),
@@ -46,6 +47,7 @@ def resolve(token: str) -> Access | None:
             scopes=frozenset(
                 op.scope for op in OPS if op.tool_name in OPEN_DATA_TOOLS and op.scope
             ),
+            usage_grant_id=usage_grant_id if isinstance(usage_grant_id, str) else None,
         )
     with _lock:
         if len(_cache) >= _CACHE_LIMIT:
