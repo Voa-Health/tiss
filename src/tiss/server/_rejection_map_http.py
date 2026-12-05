@@ -14,6 +14,7 @@ import tiss
 from . import _rejection_map
 from ._context import CURRENT_CONTEXT
 from ._keys import KEY_PREFIXES
+from ._quota import admit, seconds_until_reset
 from ._service import ServiceError
 
 
@@ -27,6 +28,11 @@ async def _handle(request: Request) -> JSONResponse:
         return _error(401, "key_required")
     if "tiss:rules" not in ctx.access.scopes:
         return _error(403, "scope_missing")
+    denied = await asyncio.to_thread(admit, "rejection_map", ctx, "tiss:rules")
+    if denied is not None:
+        status, result = denied
+        retry = seconds_until_reset() if status == 429 else 1
+        return JSONResponse(result, status_code=status, headers={"Retry-After": str(retry)})
     org_secret = await asyncio.to_thread(_rejection_map.secret, ctx.key)
     if org_secret is None:
         return _error(403, "not_enabled")

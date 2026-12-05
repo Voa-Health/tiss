@@ -15,6 +15,8 @@ class CallContext:
     access: Access | None = None
     client_ip: str = ""
     key: str = field(default="", repr=False)
+    hosted: bool = False
+    auth_unavailable: bool = False
 
 
 CURRENT_CONTEXT: ContextVar[CallContext | None] = ContextVar("tiss_call_context", default=None)

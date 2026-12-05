@@ -26,10 +26,12 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 from mcp.client.session import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client.streamable_http import streamablehttp_client
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
 import tiss
 from scripts._manutencao_ans import _DOMINIOS_GENERICOS
@@ -108,6 +110,77 @@ def _check_request_body_limit(monkeypatch: pytest.MonkeyPatch) -> None:
 
             response = await client.get("/v1/limits")
             assert response.status_code == HTTP_OK
+
+    asyncio.run(check())
+
+
+def _check_mcp_body_budget(monkeypatch):
+    monkeypatch.delenv("TISS_MAX_BODY_BYTES", raising=False)
+    monkeypatch.delenv("TISS_BACKEND_URL", raising=False)
+    calls = []
+    dispatch = StreamableHTTPSessionManager.handle_request
+
+    async def tracked(manager, scope, receive, send):
+        calls.append(scope["path"])
+        await dispatch(manager, scope, receive, send)
+
+    monkeypatch.setattr(StreamableHTTPSessionManager, "handle_request", tracked)
+    limit = 4 * 1024**2
+    request = b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    app = create_app()
+
+    async def check():
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client,
+        ):
+            for path in ("/mcp", "/mcp/open-data"):
+
+                async def chunks(overflow):
+                    yield request
+                    yield b" " * (limit - len(request))
+                    if overflow:
+                        yield b" "
+                        pytest.fail("Leitura após exceder o orçamento.")
+
+                calls.clear()
+                response = await client.post(path, content=chunks(True), headers=headers)
+                assert "content-length" not in response.request.headers
+                assert response.status_code == HTTP_CONTENT_TOO_LARGE
+                assert not calls
+                response = await client.post(path, content=chunks(False), headers=headers)
+                assert response.status_code == HTTP_OK
+                assert response.json()["result"]["tools"]
+                assert calls == [path]
+
+            lote = tiss.parse_lote(examples.load("lote-valido"))
+            sample = lote["guias"][0]
+            lote["guias"] = []
+            for index in range(100):
+                guia = deepcopy(sample)
+                guia["cabecalho_guia"]["numero_guia_prestador"] = f"{index + 1:06}"
+                item = guia["procedimentos_executados"][0]
+                guia["procedimentos_executados"] = [
+                    {**item, "sequencial_item": index + 1} for index in range(50)
+                ]
+                for field, value in guia["valor_total"].items():
+                    guia["valor_total"][field] = str(float(value) * 50)
+                lote["guias"].append(guia)
+            xml = tiss.build_lote(lote).decode()
+            response = await client.post(
+                "/mcp",
+                headers=headers,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {"name": "tiss_validate", "arguments": {"xml": xml}},
+                },
+            )
+            assert response.json()["result"]["structuredContent"]["valid"]
 
     asyncio.run(check())
 
@@ -834,6 +907,8 @@ def test_http_mcp_parity_and_token_budgets(
     with monkeypatch.context() as context:
         _check_request_body_limit(context)
     with monkeypatch.context() as context:
+        _check_mcp_body_budget(context)
+    with monkeypatch.context() as context:
         _check_mcp_resource_admission(tiss_service, context)
 
     def missing_metadata(package: str) -> Any:
@@ -1200,11 +1275,238 @@ def _assert_redirect_handler_rejects_other_origins():
         assert followed is not None and followed.get_header("Authorization") == "Bearer x"
 
 
+def _hosted_mcp(client, path, method, params, key):
+    response = client.post(
+        path,
+        headers={"Authorization": f"Bearer {key}", "Accept": "application/json, text/event-stream"},
+        json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+    )
+    assert response.status_code == HTTP_OK
+    return response.json()
+
+
+def _check_hosted_denials(client, key, *, code=None):
+    headers = {"Authorization": f"Bearer {key}"}
+    rest = client.post("/v1/validate", json={}, headers=headers)
+    assert rest.status_code == HTTP_UNAVAILABLE
+    if code is not None:
+        assert rest.json()["erro"]["codigo"] == code
+    assert client.get("/openapi.json", headers=headers).status_code == HTTP_OK
+    assert client.get("/v1/limits", headers=headers).status_code == HTTP_OK
+    for path in ("/mcp", "/mcp/open-data"):
+        listing = _hosted_mcp(client, path, "tools/list", {}, key)
+        assert listing["result"]["tools"]
+        tool = _hosted_mcp(
+            client, path, "tools/call", {"name": "tiss_sadt_catalog", "arguments": {}}, key
+        )
+        assert tool["result"]["isError"]
+        assert tool["result"]["structuredContent"]["erro"]["codigo"] == "cota_indisponivel"
+        resource = _hosted_mcp(client, path, "resources/read", {"uri": "tiss://sadt/catalogo"}, key)
+        assert resource["error"]["code"] == HTTP_UNAVAILABLE
+
+
+def _check_hosted_quota(monkeypatch, caplog, service):
+    service = type(service)()
+    monkeypatch.setattr(_service, "_transport", service)
+    monkeypatch.setattr(_quota, "_counter", None)
+    key = "sk_tiss_ficticia"
+    second_key = "sk_tiss_ficticia_segunda"
+    other_key = "sk_tiss_ficticia_outra"
+    for item in (key, second_key, other_key):
+        service.add_key(item, tier="login")
+    service.keys[other_key]["organization"]["id"] = "org-2"
+    monkeypatch.setenv("KV_REST_API_URL", "https://contagem.example")
+    monkeypatch.setenv("KV_REST_API_TOKEN", "token-sintetico")
+    counted = {}
+    ttls = {}
+    events = []
+    monkeypatch.setenv("POSTHOG_KEY", "test-posthog-key")
+    monkeypatch.setattr("tiss.server._telemetry._sink", lambda *args: events.append(args))
+    date = dt.datetime(2026, 1, 2, 23, 59, 55, tzinfo=dt.timezone.utc)
+
+    class Clock(dt.datetime):
+        @classmethod
+        def now(cls, tz):
+            assert tz is dt.timezone.utc
+            return date
+
+    monkeypatch.setattr(
+        _quota,
+        "dt",
+        type(
+            "Tempo",
+            (),
+            {
+                "datetime": Clock,
+                "timezone": dt.timezone,
+                "timedelta": dt.timedelta,
+                "time": dt.time,
+            },
+        ),
+    )
+
+    def increment(request, *, timeout):
+        assert timeout == 2
+        assert request.full_url == "https://contagem.example/pipeline"
+        assert request.get_method() == "POST"
+        assert request.get_header("Content-type") == "application/json"
+        assert request.get_header("Authorization") == "Bearer token-sintetico"
+        (incr, name), (expire, expire_name, ttl) = json.loads(request.data)
+        assert (incr, expire, expire_name) == ("INCR", "EXPIRE", name)
+        counted[name] = counted.get(name, 0) + 1
+        ttls[name] = ttl
+        return io.BytesIO(json.dumps([{"result": counted[name]}, {"result": 1}]).encode())
+
+    monkeypatch.setattr(_quota, "abrir", increment)
+    with TestClient(create_app(hosted=True)) as client:
+        for missing in (
+            ("TISS_BACKEND_URL",),
+            ("TISS_SERVICE_SECRET",),
+            ("TISS_BACKEND_URL", "TISS_SERVICE_SECRET"),
+            ("KV_REST_API_URL",),
+            ("KV_REST_API_TOKEN",),
+            ("KV_REST_API_URL", "KV_REST_API_TOKEN"),
+            ("TISS_SERVICE_SECRET", "KV_REST_API_URL"),
+        ):
+            with monkeypatch.context() as patch:
+                for name in missing:
+                    patch.delenv(name)
+                _check_hosted_denials(client, key)
+                assert (
+                    client.post("/v1/lista-de-espera", content="{").status_code == HTTP_UNAVAILABLE
+                )
+        assert not counted
+        _keys.clear_cache()
+        with monkeypatch.context() as patch:
+            patch.setattr(service, "down", True)
+            _check_hosted_denials(client, key, code="chaves_indisponiveis")
+        assert not events
+
+        original_json = Request.json
+
+        async def no_decode(request):
+            if request.url.path in {"/v1/lista-de-espera", "/v1/rejection-map/submit"}:
+                pytest.fail("JSON decodificado antes da cota.")
+            return await original_json(request)
+
+        def broken(*args, **kwargs):
+            raise TimeoutError
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Request, "json", no_decode)
+            patch.setattr(
+                _rejection_map, "secret", lambda key: pytest.fail("Serviço chamado antes da cota.")
+            )
+            for reply in (
+                None,
+                b"[]",
+                b'[{"result":true},{"result":1}]',
+                b'[{"result":0},{"result":1}]',
+                b'[{"result":"1"},{"result":1}]',
+                b'[{"result":1},{"result":0}]',
+            ):
+                patch.setattr(
+                    _quota,
+                    "abrir",
+                    broken if reply is None else lambda *a, reply=reply, **kw: io.BytesIO(reply),
+                )
+                _check_hosted_denials(client, key, code="cota_indisponivel")
+                for method, path in (
+                    ("GET", "/v1/rejection-map/config"),
+                    ("POST", "/v1/rejection-map/submit"),
+                    ("POST", "/v1/lista-de-espera"),
+                ):
+                    headers = (
+                        {} if path == "/v1/lista-de-espera" else {"Authorization": f"Bearer {key}"}
+                    )
+                    assert (
+                        client.request(method, path, headers=headers, content="{").status_code
+                        == HTTP_UNAVAILABLE
+                    )
+        assert not events
+
+        def validate_status(credential):
+            return client.post(
+                "/v1/validate",
+                json={"xml": examples.load("lote-valido").decode()},
+                headers={"Authorization": f"Bearer {credential}"},
+            ).status_code
+
+        assert validate_status(key) == HTTP_OK
+        assert len(counted) == 1
+        org_key = next(iter(counted))
+        counted[org_key] = _keys.TIER_LIMITS["login"] - 1
+        assert validate_status(second_key) == HTTP_OK
+        assert validate_status(key) == HTTP_TOO_MANY
+        with monkeypatch.context() as patch:
+            patch.setattr(Request, "json", no_decode)
+            patch.setattr(
+                _rejection_map, "secret", lambda key: pytest.fail("Serviço chamado antes da cota.")
+            )
+            headers = {"Authorization": f"Bearer {key}"}
+            assert (
+                client.get("/v1/rejection-map/config", headers=headers).status_code == HTTP_TOO_MANY
+            )
+            assert (
+                client.post("/v1/rejection-map/submit", headers=headers, content="{").status_code
+                == HTTP_TOO_MANY
+            )
+        assert validate_status(other_key) == HTTP_OK
+        assert len(counted) == 2
+        assert set(ttls.values()) == {6}
+        date += dt.timedelta(seconds=5)
+        assert validate_status(key) == HTTP_OK
+        assert len(counted) == 3
+        assert set(ttls.values()) == {6, 86_401}
+        assert {name.split(":")[1] for name in counted} == {"2026-01-02", "2026-01-03"}
+
+        first_ip = "192.0.2.1"
+        second_ip = "192.0.2.2"
+        third_ip = "192.0.2.3"
+        for address in (first_ip, second_ip):
+            response = client.post(
+                "/v1/lista-de-espera", headers={"X-Real-IP": address}, content="{"
+            )
+            assert response.status_code == HTTP_UNPROCESSABLE
+        assert len(counted) == 5
+        ip_key = tuple(counted)[-2]
+        counted[ip_key] = ANONYMOUS_LIMIT
+        with monkeypatch.context() as patch:
+            patch.setattr(Request, "json", no_decode)
+            assert (
+                client.post(
+                    "/v1/lista-de-espera", headers={"X-Real-IP": first_ip}, content="{"
+                ).status_code
+                == HTTP_TOO_MANY
+            )
+        sandbox_body = {"xml": examples.load("lote-valido").decode()}
+        assert (
+            client.post(
+                "/v1/sandbox/lotes", headers={"X-Real-IP": first_ip}, json=sandbox_body
+            ).status_code
+            == HTTP_TOO_MANY
+        )
+        assert (
+            client.post(
+                "/v1/sandbox/lotes", headers={"X-Real-IP": third_ip}, json=sandbox_body
+            ).status_code
+            == HTTP_OK
+        )
+    for value in (key, second_key, other_key, first_ip, second_ip, third_ip, "token-sintetico"):
+        assert value not in repr(counted)
+        assert value not in repr(events)
+        assert value not in caplog.text
+
+
 def test_keys_usage_tiers_telemetry_and_privacy(monkeypatch, caplog, tiss_service):
     """Verifica chaves, escopos, uso, níveis, telemetria e privacidade dos logs."""
     with monkeypatch.context() as context:
+        _check_hosted_quota(context, caplog, tiss_service)
+    with monkeypatch.context() as context:
         context.delenv("TISS_BACKEND_URL", raising=False)
-        context.setattr("tiss.server._http.authenticate", lambda header: (HTTP_UNAUTHORIZED, None))
+        context.setattr(
+            "tiss.server._http.authenticate", lambda header, *, hosted: (HTTP_UNAUTHORIZED, None)
+        )
         with TestClient(create_app()) as client:
             response = client.post("/mcp/open-data")
             assert response.status_code == HTTP_UNAUTHORIZED
@@ -1623,7 +1925,7 @@ def _check_quota_admission(monkeypatch: pytest.MonkeyPatch) -> None:
             tier=_keys.UNLIMITED_TIER,
             scopes=frozenset({"tiss:validate"}),
         )
-        unlimited_context = CallContext(access=unlimited)
+        unlimited_context = CallContext(access=unlimited, hosted=True)
         set_counter(unexpected_counter)
         for _ in range(10_000):
             assert _quota.admit("validate", unlimited_context, "tiss:validate") is None
@@ -1634,7 +1936,9 @@ def _check_quota_admission(monkeypatch: pytest.MonkeyPatch) -> None:
             tier=_keys.UNLIMITED_TIER,
             scopes=frozenset(),
         )
-        denied = _quota.admit("validate", CallContext(access=missing_scope), "tiss:validate")
+        denied = _quota.admit(
+            "validate", CallContext(access=missing_scope, hosted=True), "tiss:validate"
+        )
         assert denied is not None and denied[0] == HTTP_FORBIDDEN
         assert denied[1]["erro"]["codigo"] == "escopo_ausente"
 
@@ -1674,13 +1978,14 @@ def _check_quota_admission(monkeypatch: pytest.MonkeyPatch) -> None:
         login_context = CallContext(access=login)
         anonymous_context = CallContext(client_ip="192.0.2.1")
         for op_name, context, scope in (
-            ("validate", login_context, "tiss:validate"),
-            ("sandbox_enviar_lote", anonymous_context, None),
+            ("validate", CallContext(access=login, hosted=True), "tiss:validate"),
+            ("sandbox_enviar_lote", CallContext(client_ip="192.0.2.1", hosted=True), None),
         ):
             unavailable = _quota.admit(op_name, context, scope)
             assert unavailable is not None and unavailable[0] == HTTP_UNAVAILABLE
             assert unavailable[1]["erro"]["codigo"] == "cota_indisponivel"
         assert _quota.admit("validate", unlimited_context, "tiss:validate") is None
+        assert _quota.admit("validate", login_context, "tiss:validate") is None
         assert (
             _quota.admit("validate", CallContext(local=True, access=login), "tiss:validate") is None
         )

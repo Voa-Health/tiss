@@ -17,6 +17,8 @@ if referencia.is_file():
 else:
     os.environ.setdefault("XDG_CACHE_HOME", "/tmp")
 
-app = import_module("tiss.server._http").create_app()
+app = import_module("tiss.server._http").create_app(
+    hosted=os.environ.get("VERCEL_ENV") == "production"
+)
 
 __all__ = ["app"]

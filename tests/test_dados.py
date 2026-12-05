@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import io
 import json
 from typing import ClassVar
 from zipfile import ZipFile
@@ -9,7 +10,7 @@ from zipfile import ZipFile
 import pytest
 from conftest import ROOT
 
-from scripts import _manutencao_ans, _manutencao_glosa, manutencao
+from scripts import _manutencao_ans, _manutencao_common, _manutencao_glosa, manutencao
 from scripts._manutencao_tuss import bake_tuss_archive, preserve_shrunk_tables
 from tiss import dominio, glosa, operadoras
 from tiss._schema import (
@@ -37,7 +38,49 @@ def test_tuss_lookup_search_and_copy_contract():
         search("")
 
 
-def test_tuss_bake_and_index_are_deterministic(tmp_path, caplog, capsys):
+def _check_fontes_integra(tmp_path, monkeypatch):
+    source = b"fonte sintetica"
+    digest = hashlib.sha256(source).hexdigest()
+    manifest = tmp_path / "fontes.json"
+    captured = json.loads(_manutencao_common._SOURCE_MANIFEST.read_text())
+    assert _manutencao_ans.PDA_URL in captured
+    url = _manutencao_glosa.PAINEL_URL + _manutencao_glosa._arquivo("percentual_glosa_inicial")
+    captured[url] = {"max_bytes": len(source), "sha256": digest}
+    manifest.write_text(json.dumps(captured), encoding="utf-8")
+    monkeypatch.setattr(_manutencao_common, "_SOURCE_MANIFEST", manifest)
+    prior = tmp_path / "dados"
+    target = prior / url.rsplit("/", 1)[-1]
+    out = tmp_path / "indicadores.json"
+    prior.mkdir()
+    target.write_bytes(b"versao anterior")
+    monkeypatch.setattr(
+        manutencao, "baixar_painel", lambda _: _manutencao_glosa.baixar_painel(prior)
+    )
+    args = ["ans-glosa", "--out", str(out)]
+    for body, error in (
+        (b"fonte alterada", "SHA-256 divergente"),
+        (source + b"!", "Tamanho excede o limite"),
+    ):
+        monkeypatch.setattr(
+            _manutencao_common.urllib.request,
+            "urlopen",
+            lambda *a, body=body, **kw: io.BytesIO(body),
+        )
+        with pytest.raises(ValueError, match=error):
+            manutencao.main(args)
+        assert target.read_bytes() == b"versao anterior"
+        assert not out.exists()
+        assert sorted(prior.iterdir()) == [target]
+    monkeypatch.setattr(
+        _manutencao_common.urllib.request, "urlopen", lambda *a, **kw: io.BytesIO(source)
+    )
+    assert _manutencao_common.download(url, target) == digest
+    assert target.read_bytes() == source
+
+
+def test_tuss_bake_and_index_are_deterministic(tmp_path, caplog, capsys, monkeypatch):
+    with monkeypatch.context() as patch:
+        _check_fontes_integra(tmp_path, patch)
     fixtures = ROOT / "tests/fixtures"
     tables = {name: fixtures / f"tuss_curated_t{name}.csv" for name in ("18", "19", "20", "22")}
     baked = tmp_path / "baked.json"

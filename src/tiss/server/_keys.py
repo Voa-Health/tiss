@@ -130,9 +130,11 @@ def bearer_key(header: str | None) -> str:
     return value.strip() if prefix.lower() == "bearer" else ""
 
 
-def authenticate(header: str | None) -> tuple[int, Access | None]:
+def authenticate(header: str | None, *, hosted: bool = False) -> tuple[int, Access | None]:
     """Separe pedido sem chave, chave válida, chave inválida e backend indisponível."""
-    if header is None or not configured():
+    if not configured():
+        return (_HTTP_UNAVAILABLE if hosted else _HTTP_OK), None
+    if header is None:
         return _HTTP_OK, None
     try:
         access = resolve(bearer_key(header))

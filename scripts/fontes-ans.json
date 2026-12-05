@@ -1,0 +1,38 @@
+{
+  "https://dadosabertos.ans.gov.br/FTP/PDA/operadoras_de_plano_de_saude_ativas/Relatorio_cadop.csv": {
+    "max_bytes": 4194304,
+    "sha256": "113e58145ca239056ac12e5a36090114b6059f3be8895ab17c60773b0b39049a"
+  },
+  "https://dadosabertos.ans.gov.br/FTP/PDA/painel_de_glosas-057/dados/pda-057-painel_de_glosas-numero_guias_sem_retorno.csv": {
+    "max_bytes": 16777216,
+    "sha256": "dc268e96dc5f81aebb4dc17ba24ef09ea4dc3229d9b4b4df780c1aacf36ba23e"
+  },
+  "https://dadosabertos.ans.gov.br/FTP/PDA/painel_de_glosas-057/dados/pda-057-painel_de_glosas-percentual_glosa_final.csv": {
+    "max_bytes": 16777216,
+    "sha256": "05a3c0460e28508c33e341f2f11a6bc557b7612dfc7769ead803c459ab0ccff4"
+  },
+  "https://dadosabertos.ans.gov.br/FTP/PDA/painel_de_glosas-057/dados/pda-057-painel_de_glosas-percentual_glosa_inicial.csv": {
+    "max_bytes": 16777216,
+    "sha256": "4d4ae2d8bf4511d00a01f937b6adfb3bbec5cb8ffc738c9e27ef800011e8f4c6"
+  },
+  "https://dadosabertos.ans.gov.br/FTP/PDA/painel_de_glosas-057/dados/pda-057-painel_de_glosas-tempo_medio_pagamento.csv": {
+    "max_bytes": 16777216,
+    "sha256": "a4a60e83cb11d0b577cbc49f0b57b2e628f208d9e3208fc2cd73b857a40a85d8"
+  },
+  "https://dadosabertos.ans.gov.br/FTP/PDA/painel_de_glosas-057/dados/pda-057-painel_de_glosas-valor_guias_sem_retorno.csv": {
+    "max_bytes": 16777216,
+    "sha256": "4838a94d9ba93a22a6009cafbc200a5c7adb99e3818c9697d782752380377441"
+  },
+  "https://dadosabertos.ans.gov.br/FTP/PDA/produtos_e_prestadores_hospitalares/produtos_e_prestadores_hospitalares.zip": {
+    "max_bytes": 3221225472,
+    "sha256": "e16da0d641d1213d32cb6b35a9aa07c192edcecdee162a49df52d1e92b5df3dc"
+  },
+  "https://dadosabertos.ans.gov.br/FTP/PDA/terminologia_unificada_saude_suplementar_TUSS-049/pda-049-tuss.zip": {
+    "max_bytes": 8388608,
+    "sha256": "8d3bc59ee7814042c8ba7cb6d2a4cd13e0ab4bb53933eb726ee856b14c5bd8d7"
+  },
+  "https://www.ans.gov.br/arquivos/extras/tiss/Padrao_TISS_Representacao_de_Conceitos_em_Saude_202609.zip": {
+    "max_bytes": 536870912,
+    "sha256": "7f3d7a9794a8929fddd6f13af26dd9496087bf8b8670f275bd7ecd9a2f64172d"
+  }
+}
