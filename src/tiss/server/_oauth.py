@@ -6,7 +6,7 @@ import hashlib
 import threading
 import time
 
-from ._keys import CACHE_SECONDS, TIER_LIMITS, Access
+from ._keys import CACHE_SECONDS, Access, is_supported_tier
 from ._mcp import OPEN_DATA_TOOLS
 from ._ops import OPS
 from ._service import ServiceError, get
@@ -36,7 +36,7 @@ def resolve(token: str) -> Access | None:
             not isinstance(data, dict)
             or not isinstance(data.get("organization"), dict)
             or data["organization"].get("id") in (None, "")
-            or data.get("tier") not in TIER_LIMITS
+            or not is_supported_tier(data.get("tier"))
         ):
             raise ServiceError(503)
         usage_grant_id = data.get("usage_grant_id")
