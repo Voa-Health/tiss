@@ -99,7 +99,9 @@ _REMOTE_INSTRUCTIONS = (
     "Sem chave, só as tools tiss_sandbox_*. As demais exigem a chave sk_voa_ da organização, "
     "que vale para os produtos da Voa, em "
     "Authorization: Bearer, criada em https://console.voa.health. "
-    "Não há limite diário."
+    "Limite diário: 50 chamadas para login e 1.000 para CNPJ verificado; sem chave, "
+    "10 por IP para sandbox e lista de espera. Exceder o limite retorna 429 (limite_diario); "
+    "a cota reinicia às 00:00 UTC."
 )
 
 

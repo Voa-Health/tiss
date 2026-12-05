@@ -36,7 +36,12 @@ Orçamento aproximado: `ceil(tamanho UTF-8 do JSON / 4)` tokens.
 Sem chave, respondem `sandbox_*` e a lista de espera. As demais exigem uma chave
 `sk_voa_` da organização, que vale para os produtos da Voa, em
 `Authorization: Bearer`, criada no [console](https://console.voa.health). Chaves `sk_tiss_`
-continuam válidas. Não há limite diário.
+continuam válidas. O limite diário por organização é de 50 chamadas para login
+e 1.000 para CNPJ verificado. Sem chave, `sandbox_*` e lista de espera têm
+limite de 10 chamadas por IP. Ao exceder o limite, a API retorna `429`
+(`limite_diario`); a cota reinicia às 00:00 UTC.
+Se a contagem estiver indisponível em produção, a API retorna `503`
+(`cota_indisponivel`).
 Chave inválida ou revogada retorna `401`; a revogação vale em até 60 s.
 Chave sem o escopo da operação retorna `403`. Cada chamada com chave entra
 no uso da organização, por operação e por chave.

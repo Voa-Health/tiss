@@ -12,7 +12,7 @@ from typing import Any
 
 from .._requisicao_segura import abrir
 from ._context import CallContext
-from ._keys import ANONYMOUS_LIMIT, KEYS_URL, TIER_LIMITS, Access
+from ._keys import ANONYMOUS_LIMIT, KEYS_URL, TIER_LIMITS, UNLIMITED_TIER, Access
 from ._ops_schemas import Op
 from ._service import configured
 
@@ -74,8 +74,12 @@ def admit(
         )
     if access is not None and scope is not None and scope not in access.scopes:
         return _denied(403, "escopo_ausente", f"A chave não tem o escopo {scope}.", KEYS_URL)
+    if access is not None and access.tier == UNLIMITED_TIER:
+        return None
     counter = _active_counter()
     if counter is None:
+        if os.environ.get("VERCEL_ENV") == "production":
+            return _denied(503, "cota_indisponivel", "Contagem diária indisponível.", KEYS_URL)
         return None
     if access is None:
         subject, limit = f"ip:{ctx.client_ip}", ANONYMOUS_LIMIT

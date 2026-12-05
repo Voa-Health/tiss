@@ -15,6 +15,7 @@ KEY_PREFIXES = (KEY_PREFIX, "sk_tiss_")
 CACHE_SECONDS = 60
 ANONYMOUS_LIMIT = 10
 TIER_LIMITS = {"login": 50, "verified": 1_000}
+UNLIMITED_TIER = "unlimited"
 KEYS_URL = "https://console.voa.health"
 LIMITS = {
     "limite_diario": None,
@@ -55,6 +56,10 @@ class Access:
     usage_grant_id: str | None = None
 
 
+def is_supported_tier(tier: Any) -> bool:
+    return isinstance(tier, str) and (tier in TIER_LIMITS or tier == UNLIMITED_TIER)
+
+
 def _billing(value: Any) -> Billing | None:
     if not isinstance(value, dict):
         return None
@@ -81,7 +86,7 @@ def _access(data: Any) -> Access | None:
         not isinstance(organization, dict)
         or organization.get("id") in (None, "")
         or data.get("key_id") in (None, "")
-        or data.get("tier") not in TIER_LIMITS
+        or not is_supported_tier(data.get("tier"))
         or not isinstance(scopes, list)
     ):
         raise ServiceError(_HTTP_UNAVAILABLE)
@@ -144,10 +149,12 @@ __all__ = [
     "KEY_PREFIXES",
     "LIMITS",
     "TIER_LIMITS",
+    "UNLIMITED_TIER",
     "Access",
     "Billing",
     "authenticate",
     "bearer_key",
     "clear_cache",
+    "is_supported_tier",
     "resolve",
 ]
