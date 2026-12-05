@@ -292,26 +292,36 @@ def _check_open_data_auth(token: str | None, monkeypatch: pytest.MonkeyPatch) ->
 
     def identity(path: str, bearer: str) -> Any:
         assert path == "/oauth/tiss/identity"
-        seen.append(bearer)
+        if bearer.startswith("oauth-test-"):
+            seen.append(bearer)
         if bearer == "oauth-test-revoked":
             raise ServiceError(HTTP_UNAUTHORIZED)
         return {
             "organization": {"id": "synthetic-org"},
-            "tier": "login",
+            "tier": {
+                "oauth-tier-unlimited": "unlimited",
+                "oauth-tier-gold": "gold",
+            }.get(bearer, "login"),
             "usage_grant_id": "synthetic-grant" if bearer == "oauth-test-active" else None,
         }
 
     _keys.clear_cache()
     _service.set_get_transport(identity)
-    set_transport(
-        lambda path, body: {
+
+    def key_introspection(path: str, body: dict[str, Any]) -> dict[str, Any]:
+        assert path == "/tiss/service/keys/introspect"
+        return {
             "active": True,
             "key_id": "synthetic-key",
             "organization": {"id": "synthetic-org"},
-            "tier": "login",
+            "tier": {
+                "sk_voa_tier_unlimited": "unlimited",
+                "sk_voa_tier_gold": "gold",
+            }.get(body["key"], "login"),
             "scopes": ["tiss:validate"],
         }
-    )
+
+    set_transport(key_introspection)
     headers = {"Accept": "application/json, text/event-stream"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -323,6 +333,20 @@ def _check_open_data_auth(token: str | None, monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(_usage, "post", report_usage)
     try:
+        _keys.clear_cache()
+        assert _keys.resolve("sk_voa_tier_unlimited").tier == _keys.UNLIMITED_TIER
+        _keys.clear_cache()
+        with pytest.raises(ServiceError) as key_error:
+            _keys.resolve("sk_voa_tier_gold")
+        assert key_error.value.status == HTTP_UNAVAILABLE
+
+        monkeypatch.setattr(_oauth, "_cache", {})
+        assert _oauth.resolve("oauth-tier-unlimited").tier == _keys.UNLIMITED_TIER
+        monkeypatch.setattr(_oauth, "_cache", {})
+        with pytest.raises(ServiceError) as oauth_error:
+            _oauth.resolve("oauth-tier-gold")
+        assert oauth_error.value.status == HTTP_UNAVAILABLE
+
         with TestClient(create_app()) as client:
             for _ in range(2):
                 response = client.post(
@@ -998,6 +1022,7 @@ def test_http_mcp_parity_and_token_budgets(
         assert all(operation.route != "/v1/lista-de-espera" for operation in OPS)
         limits = client.get("/v1/limits")
         assert limits.json() == LIMITS
+        assert LIMITS["niveis"] == ["login", "verified"]
         assert client.get("/v1/operadoras/999999").status_code == HTTP_NOT_FOUND
         for response in (limits, client.get("/v1/inexistente")):
             assert response.headers["x-content-type-options"] == "nosniff"
@@ -1881,6 +1906,99 @@ def test_keys_usage_tiers_telemetry_and_privacy(monkeypatch, caplog, tiss_servic
     assert auth_password not in caplog.text
     _check_published_rules_and_paid_modules(monkeypatch, caplog, tiss_service)
     _check_hosted_maps(monkeypatch, caplog, tiss_service)
+    _check_quota_admission(monkeypatch)
+
+
+def _check_quota_admission(monkeypatch: pytest.MonkeyPatch) -> None:
+    with monkeypatch.context() as patch:
+        patch.setenv("TISS_BACKEND_URL", "https://backend.example")
+        patch.setenv("TISS_SERVICE_SECRET", "synthetic-service")
+        patch.delenv("KV_REST_API_URL", raising=False)
+        patch.delenv("KV_REST_API_TOKEN", raising=False)
+
+        def unexpected_counter(_key: str, _ttl: int) -> int:
+            raise AssertionError("unlimited access must not use the quota counter")
+
+        unlimited = _keys.Access(
+            key_id="synthetic-key",
+            org="synthetic-org",
+            tier=_keys.UNLIMITED_TIER,
+            scopes=frozenset({"tiss:validate"}),
+        )
+        unlimited_context = CallContext(access=unlimited, hosted=True)
+        set_counter(unexpected_counter)
+        for _ in range(10_000):
+            assert _quota.admit("validate", unlimited_context, "tiss:validate") is None
+
+        missing_scope = _keys.Access(
+            key_id="synthetic-key",
+            org="synthetic-org",
+            tier=_keys.UNLIMITED_TIER,
+            scopes=frozenset(),
+        )
+        denied = _quota.admit(
+            "validate", CallContext(access=missing_scope, hosted=True), "tiss:validate"
+        )
+        assert denied is not None and denied[0] == HTTP_FORBIDDEN
+        assert denied[1]["erro"]["codigo"] == "escopo_ausente"
+
+        paid_op = Op(
+            "tiss_unlimited_payment",
+            lambda _value: {"ok": True},
+            _object({}),
+            _object({}, additional=True),
+            "Operação sintética.",
+            10,
+            usage_kind="tiss_extractor",
+        )
+        monkeypatch.setitem(_ops._VALIDATORS, paid_op.name, _ops._VALIDATORS["sadt_catalog"])
+        paid_access = _keys.Access(
+            key_id="synthetic-key",
+            org="synthetic-org",
+            tier=_keys.UNLIMITED_TIER,
+            scopes=frozenset({paid_op.scope}),
+            billing=_keys.Billing(
+                enforced=True,
+                payment_method_active=False,
+                billing_url="https://console.voa.health",
+                cloud_free_remaining=0,
+            ),
+        )
+        paid_denial = call(paid_op, {}, CallContext(access=paid_access))
+        assert paid_denial[0] == HTTP_PAYMENT_REQUIRED
+
+        set_counter(None)
+        patch.setenv("VERCEL_ENV", "production")
+        login = _keys.Access(
+            key_id="synthetic-key",
+            org="synthetic-org",
+            tier="login",
+            scopes=frozenset({"tiss:validate"}),
+        )
+        login_context = CallContext(access=login)
+        anonymous_context = CallContext(client_ip="192.0.2.1")
+        for op_name, context, scope in (
+            ("validate", CallContext(access=login, hosted=True), "tiss:validate"),
+            ("sandbox_enviar_lote", CallContext(client_ip="192.0.2.1", hosted=True), None),
+        ):
+            unavailable = _quota.admit(op_name, context, scope)
+            assert unavailable is not None and unavailable[0] == HTTP_UNAVAILABLE
+            assert unavailable[1]["erro"]["codigo"] == "cota_indisponivel"
+        assert _quota.admit("validate", unlimited_context, "tiss:validate") is None
+        assert _quota.admit("validate", login_context, "tiss:validate") is None
+        assert (
+            _quota.admit("validate", CallContext(local=True, access=login), "tiss:validate") is None
+        )
+
+        for environment in ("preview", None):
+            if environment is None:
+                patch.delenv("VERCEL_ENV", raising=False)
+            else:
+                patch.setenv("VERCEL_ENV", environment)
+            assert _quota.admit("validate", login_context, "tiss:validate") is None
+            assert _quota.admit("sandbox_enviar_lote", anonymous_context) is None
+
+    set_counter(lambda _key, _ttl: 1)
 
 
 def _map_workers():

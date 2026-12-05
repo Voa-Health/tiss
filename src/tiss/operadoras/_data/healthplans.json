@@ -24,6 +24,9 @@
     "advanceplano.com.br": [
       "335657"
     ],
+    "adventistas.org.br": [
+      "354511"
+    ],
     "aespodonto.com.br": [
       "413283"
     ],
@@ -111,9 +114,6 @@
     ],
     "amplasaude.com": [
       "422720"
-    ],
-    "anacostasaude.com.br": [
-      "326500"
     ],
     "anafesaude.com.br": [
       "423319"
@@ -899,7 +899,7 @@
     "intermedici.com.br": [
       "312282"
     ],
-    "ipasgo.go.gov.br": [
+    "ipasgosaude.com.br": [
       "424188"
     ],
     "ipresbodonto.com.br": [
@@ -932,9 +932,6 @@
     ],
     "lcadm.com.br": [
       "418595"
-    ],
-    "levemaisbrasil.com.br": [
-      "424978"
     ],
     "levesaude.com.br": [
       "422339"
@@ -1414,9 +1411,6 @@
     "sabinatibaia.com.br": [
       "350699"
     ],
-    "sabinsinai.com.br": [
-      "414905"
-    ],
     "safeadmin.com.br": [
       "418439"
     ],
@@ -1447,9 +1441,6 @@
     ],
     "samel.com.br": [
       "367095"
-    ],
-    "samig.com.br": [
-      "340162"
     ],
     "samisaude.com": [
       "422398"
@@ -1594,7 +1585,8 @@
     ],
     "segurosunimed.com.br": [
       "000701",
-      "416801"
+      "416801",
+      "425133"
     ],
     "selectoperadora.com.br": [
       "358053"
@@ -1628,9 +1620,6 @@
     "sham.com.br": [
       "355097"
     ],
-    "silvestresaude.com.br": [
-      "354511"
-    ],
     "simplanodesaude.com.br": [
       "356476"
     ],
@@ -1645,9 +1634,6 @@
     ],
     "snisaude.com.br": [
       "424901"
-    ],
-    "socioodonto.com.br": [
-      "416410"
     ],
     "solidente.com.br": [
       "415871"
@@ -1691,8 +1677,14 @@
     "sulmed.com.br": [
       "338346"
     ],
+    "supermed.com.br": [
+      "421405"
+    ],
     "svsaude.com": [
       "412252"
+    ],
+    "syncmedsaude.com.br": [
+      "424625"
     ],
     "tacchini.com.br": [
       "342556"
@@ -2054,12 +2046,9 @@
     "unimedicasaude.com": [
       "418773",
       "418901",
-      "420018",
       "420140",
       "422061",
       "422797",
-      "422860",
-      "423131",
       "423611",
       "424021",
       "424099",
@@ -2070,12 +2059,13 @@
       "424323",
       "424498",
       "424609",
-      "424625",
       "424633",
       "424757",
       "424897",
       "425028",
-      "425109"
+      "425109",
+      "425125",
+      "425141"
     ],
     "unimedinconfidentes.coop.br": [
       "304395"
@@ -2751,6 +2741,9 @@
     ],
     "vilavelha.com.br": [
       "424145"
+    ],
+    "vitaplanodesaude.com.br": [
+      "414905"
     ],
     "vitaplenasaude.com.br": [
       "424722"
@@ -3832,7 +3825,7 @@
       "cnpj": "66343534000129",
       "data_registro_ans": "1998-12-17",
       "modalidade": "Cooperativa Médica",
-      "nome_fantasia": "UNIMED SERRAS DE MINAS",
+      "nome_fantasia": "UNIMED VIÇOSA",
       "razao_social": "UNIMED VIÇOSA - COOPERATIVA DE TRABALHO MÉDICO",
       "registro_ans": "314587",
       "uf": "MG"
@@ -4665,16 +4658,6 @@
       "nome_fantasia": "AMIL",
       "razao_social": "AMIL ASSISTÊNCIA MÉDICA INTERNACIONAL S.A.",
       "registro_ans": "326305",
-      "uf": "SP"
-    },
-    "326500": {
-      "cidade": "Jundiaí",
-      "cnpj": "50739135000141",
-      "data_registro_ans": "1998-12-21",
-      "modalidade": "Medicina de Grupo",
-      "nome_fantasia": "SOBAM CENTRO MÉDICO HOSPITALAR S.A.",
-      "razao_social": "SOBAM CENTRO MÉDICO HOSPITALAR S.A.",
-      "registro_ans": "326500",
       "uf": "SP"
     },
     "326755": {
@@ -5536,16 +5519,6 @@
       "razao_social": "UNIODONTO ATHENAS PAULISTA - COOPERATIVA ODONTOLÓGICA",
       "registro_ans": "340120",
       "uf": "SP"
-    },
-    "340162": {
-      "cidade": "Rio de Janeiro",
-      "cnpj": "42425561000182",
-      "data_registro_ans": "1998-12-28",
-      "modalidade": "Medicina de Grupo",
-      "nome_fantasia": "SAMIG SERVIÇOS",
-      "razao_social": "SAMIG - SERVIÇOS LTDA.",
-      "registro_ans": "340162",
-      "uf": "RJ"
     },
     "340251": {
       "cidade": "São Miguel do Oeste",
@@ -9218,14 +9191,14 @@
       "uf": "SP"
     },
     "415057": {
-      "cidade": "Morrinhos",
+      "cidade": "Barueri",
       "cnpj": "02949417000120",
       "data_registro_ans": "2004-12-06",
       "modalidade": "Odontologia de Grupo",
-      "nome_fantasia": "NEWKLIN ODONTOCLÍNICA",
-      "razao_social": "NEWKLIN ODONTOCLÍNICA LTDA. ME.",
+      "nome_fantasia": "",
+      "razao_social": "E MAIS OPERADORA ODONTOLÓGICA LTDA.",
       "registro_ans": "415057",
-      "uf": "GO"
+      "uf": "SP"
     },
     "415065": {
       "cidade": "Goiânia",
@@ -9472,7 +9445,7 @@
       "cnpj": "97403778000183",
       "data_registro_ans": "2007-10-30",
       "modalidade": "Odontologia de Grupo",
-      "nome_fantasia": "ODONTOPLAN BH",
+      "nome_fantasia": "SOCIOODONTO",
       "razao_social": "SOCIODONTO PLANO DE ASSISTÊNCIA ODONTOLÓGICA LTDA",
       "registro_ans": "416410",
       "uf": "MG"
@@ -9496,16 +9469,6 @@
       "razao_social": "MATÃO CLINICAS & AMHMA SAÚDE LTDA",
       "registro_ans": "416495",
       "uf": "SP"
-    },
-    "416517": {
-      "cidade": "Viçosa",
-      "cnpj": "02704297000100",
-      "data_registro_ans": "2008-01-22",
-      "modalidade": "Odontologia de Grupo",
-      "nome_fantasia": "",
-      "razao_social": "PLANODENTE LTDA.",
-      "registro_ans": "416517",
-      "uf": "MG"
     },
     "416525": {
       "cidade": "Rio de Janeiro",
@@ -9581,7 +9544,7 @@
       "cidade": "São Paulo",
       "cnpj": "10414182000109",
       "data_registro_ans": "2008-12-30",
-      "modalidade": "Medicina de Grupo",
+      "modalidade": "Odontologia de Grupo",
       "nome_fantasia": "",
       "razao_social": "UNIMED ODONTO S.A",
       "registro_ans": "416801",
@@ -9628,7 +9591,7 @@
       "uf": "SP"
     },
     "417050": {
-      "cidade": "Rio de Janeiro",
+      "cidade": "Duque de Caxias",
       "cnpj": "09298037000112",
       "data_registro_ans": "2009-07-31",
       "modalidade": "Administradora de Benefícios",
@@ -9638,14 +9601,14 @@
       "uf": "RJ"
     },
     "417106": {
-      "cidade": "Salvador",
+      "cidade": "Barueri",
       "cnpj": "10767219000174",
       "data_registro_ans": "2009-10-29",
       "modalidade": "Odontologia de Grupo",
       "nome_fantasia": "ODONTO S.A",
       "razao_social": "PLANO DE ASSISTÊNCIA ODONTOLÓGICA FAUCHARD LTDA. ME",
       "registro_ans": "417106",
-      "uf": "BA"
+      "uf": "SP"
     },
     "417114": {
       "cidade": "Salvador",
@@ -10048,14 +10011,14 @@
       "uf": "PR"
     },
     "417998": {
-      "cidade": "Osasco",
+      "cidade": "Fortaleza",
       "cnpj": "11980614000101",
       "data_registro_ans": "2011-04-20",
       "modalidade": "Administradora de Benefícios",
       "nome_fantasia": "INTERBRASIL SAÚDE",
-      "razao_social": "INTERBRASIL ADMINISTRADORA DE BENEFICIOS  DE SAUDE LTDA",
+      "razao_social": "INTERBRASIL ADMINISTRADORA DE PLANOS DE SAÚDE E BENEFÍCIOS LTDA",
       "registro_ans": "417998",
-      "uf": "SP"
+      "uf": "CE"
     },
     "418013": {
       "cidade": "Teresina",
@@ -10967,16 +10930,6 @@
       "registro_ans": "420000",
       "uf": "BA"
     },
-    "420018": {
-      "cidade": "Rio de Janeiro",
-      "cnpj": "23532987000190",
-      "data_registro_ans": "2016-01-11",
-      "modalidade": "Administradora de Benefícios",
-      "nome_fantasia": "",
-      "razao_social": "VECTORIAL ADMINISTRADORA DE BENEFÍCIOS LTDA",
-      "registro_ans": "420018",
-      "uf": "RJ"
-    },
     "420042": {
       "cidade": "São Paulo",
       "cnpj": "13852392000169",
@@ -11506,16 +11459,6 @@
       "razao_social": "ODONTO ALEGRE CLINICAS E PLANOS ODONTOLOGICOS LTDA",
       "registro_ans": "421464",
       "uf": "RS"
-    },
-    "421545": {
-      "cidade": "São Paulo",
-      "cnpj": "22869997000153",
-      "data_registro_ans": "2019-06-13",
-      "modalidade": "Odontologia de Grupo",
-      "nome_fantasia": "",
-      "razao_social": "2B ODONTOLOGIA OPERADORA DE PLANOS ODONTOLÓGICOS LTDA",
-      "registro_ans": "421545",
-      "uf": "SP"
     },
     "421553": {
       "cidade": "São Paulo",
@@ -12198,14 +12141,14 @@
       "uf": "SP"
     },
     "422860": {
-      "cidade": "Rio de Janeiro",
+      "cidade": "São Paulo",
       "cnpj": "41397957000109",
       "data_registro_ans": "2021-06-14",
       "modalidade": "Administradora de Benefícios",
       "nome_fantasia": "",
-      "razao_social": "SALUTY ADMINISTRADORA DE BENEFICIOS LTDA",
+      "razao_social": "COPESA - CONECTANDO PESSOAS À SAÚDE LTDA.",
       "registro_ans": "422860",
-      "uf": "RJ"
+      "uf": "SP"
     },
     "422878": {
       "cidade": "São José do Rio Preto",
@@ -12278,14 +12221,14 @@
       "uf": "SP"
     },
     "423017": {
-      "cidade": "Vitória",
+      "cidade": "Rio de Janeiro",
       "cnpj": "42209475000132",
       "data_registro_ans": "2021-09-08",
       "modalidade": "Administradora de Benefícios",
       "nome_fantasia": "",
-      "razao_social": "ALLEANZA ADMINISTRADORA DE BENEFICIOS EIRELI",
+      "razao_social": "ALLEANZA ADMINISTRADORA DE BENEFICIOS LTDA",
       "registro_ans": "423017",
-      "uf": "ES"
+      "uf": "RJ"
     },
     "423041": {
       "cidade": "Belo Horizonte",
@@ -12367,16 +12310,6 @@
       "registro_ans": "423114",
       "uf": "ES"
     },
-    "423131": {
-      "cidade": "Rio de Janeiro",
-      "cnpj": "44060892000191",
-      "data_registro_ans": "2022-01-04",
-      "modalidade": "Administradora de Benefícios",
-      "nome_fantasia": "",
-      "razao_social": "UNIÃO SAUDE ADMINISTRADORA DE PLANOS DE SAUDE LTDA",
-      "registro_ans": "423131",
-      "uf": "RJ"
-    },
     "423173": {
       "cidade": "São Paulo",
       "cnpj": "44477823000188",
@@ -12406,16 +12339,6 @@
       "razao_social": "ASSOCIAÇÃO POLICIAL DE ASSISTÊNCIA À SAÚDE APAS",
       "registro_ans": "423203",
       "uf": "SP"
-    },
-    "423211": {
-      "cidade": "Feira de Santana",
-      "cnpj": "44301933000194",
-      "data_registro_ans": "2022-05-11",
-      "modalidade": "Administradora de Benefícios",
-      "nome_fantasia": "",
-      "razao_social": "J&L ADMINISTRADORA DE BENEFICIOS E SOL EM SAUDE LTDA",
-      "registro_ans": "423211",
-      "uf": "BA"
     },
     "423220": {
       "cidade": "São Paulo",
@@ -12837,16 +12760,6 @@
       "registro_ans": "423815",
       "uf": "MG"
     },
-    "423831": {
-      "cidade": "Salvador",
-      "cnpj": "50991788000113",
-      "data_registro_ans": "2023-12-18",
-      "modalidade": "Medicina de Grupo",
-      "nome_fantasia": "VITACARE",
-      "razao_social": "VITACARE PLANOS DE SAUDE LTDA",
-      "registro_ans": "423831",
-      "uf": "BA"
-    },
     "423840": {
       "cidade": "Marechal Cândido Rondon",
       "cnpj": "51380961000100",
@@ -12858,14 +12771,14 @@
       "uf": "PR"
     },
     "423858": {
-      "cidade": "São Paulo",
+      "cidade": "Belo Horizonte",
       "cnpj": "43047552000168",
       "data_registro_ans": "2023-11-14",
       "modalidade": "Medicina de Grupo",
       "nome_fantasia": "ON MED SAÚDE VYDA",
       "razao_social": "AMPLITUDE PLANOS DE SAUDE LTDA",
       "registro_ans": "423858",
-      "uf": "SP"
+      "uf": "MG"
     },
     "423874": {
       "cidade": "Recife",
@@ -13478,14 +13391,14 @@
       "uf": "AM"
     },
     "424625": {
-      "cidade": "Rio de Janeiro",
+      "cidade": "Recife",
       "cnpj": "60967570000187",
       "data_registro_ans": "2025-09-15",
       "modalidade": "Medicina de Grupo",
-      "nome_fantasia": "",
+      "nome_fantasia": "SYNC SAUDE",
       "razao_social": "ESPERANÇA OPERADORA DE PLANOS DE SAÚDE LTDA",
       "registro_ans": "424625",
-      "uf": "RJ"
+      "uf": "PE"
     },
     "424633": {
       "cidade": "Aracaju",
@@ -13757,16 +13670,6 @@
       "registro_ans": "424960",
       "uf": "RN"
     },
-    "424978": {
-      "cidade": "São Luís",
-      "cnpj": "61768893000104",
-      "data_registro_ans": "2026-05-28",
-      "modalidade": "Odontologia de Grupo",
-      "nome_fantasia": "",
-      "razao_social": "RMBG PLANO ODONTOLOGICO LTDA",
-      "registro_ans": "424978",
-      "uf": "MA"
-    },
     "424986": {
       "cidade": "Valinhos",
       "cnpj": "64074366000198",
@@ -13843,7 +13746,7 @@
       "data_registro_ans": "2026-09-28",
       "modalidade": "Medicina de Grupo",
       "nome_fantasia": "SAUDE UNIMED",
-      "razao_social": "SAUDE UNIMED - OPERADORA DE PLANO DE SAUDE LTDA",
+      "razao_social": "SAUDE UNIMED - OPERADORA DE PLANOS DE SAUDE LTDA",
       "registro_ans": "425061",
       "uf": "SP"
     },
@@ -13855,6 +13758,36 @@
       "nome_fantasia": "",
       "razao_social": "NOVARIS PLANOS DE SAUDE LTDA",
       "registro_ans": "425109",
+      "uf": "RJ"
+    },
+    "425125": {
+      "cidade": "Niterói",
+      "cnpj": "69267911000186",
+      "data_registro_ans": "2026-11-25",
+      "modalidade": "Administradora de Benefícios",
+      "nome_fantasia": "",
+      "razao_social": "VELUNOR ADMINISTRADORA DE BENEFÍCIOS LTDA",
+      "registro_ans": "425125",
+      "uf": "RJ"
+    },
+    "425133": {
+      "cidade": "São Paulo",
+      "cnpj": "69165860000181",
+      "data_registro_ans": "2026-11-09",
+      "modalidade": "Medicina de Grupo",
+      "nome_fantasia": "",
+      "razao_social": "UNIMED SEGSAÚDE S.A.",
+      "registro_ans": "425133",
+      "uf": "SP"
+    },
+    "425141": {
+      "cidade": "Rio de Janeiro",
+      "cnpj": "64627948000154",
+      "data_registro_ans": "2026-11-05",
+      "modalidade": "Administradora de Benefícios",
+      "nome_fantasia": "",
+      "razao_social": "INTER ADMINISTRADORA DE BENEFICIOS LTDA",
+      "registro_ans": "425141",
       "uf": "RJ"
     }
   },

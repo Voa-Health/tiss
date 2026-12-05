@@ -13,7 +13,7 @@ from typing import Any
 
 from .._requisicao_segura import abrir
 from ._context import CallContext
-from ._keys import ANONYMOUS_LIMIT, KEYS_URL, TIER_LIMITS, Access
+from ._keys import ANONYMOUS_LIMIT, KEYS_URL, TIER_LIMITS, UNLIMITED_TIER, Access
 from ._ops_schemas import Op
 from ._service import configured
 
@@ -83,8 +83,7 @@ def admit(
     if ctx.local:
         return None
     backend = configured()
-    kv = _kv_configured()
-    if ctx.hosted and (not backend or not kv or ctx.auth_unavailable):
+    if ctx.hosted and (not backend or ctx.auth_unavailable):
         return _unavailable()
     if not backend:
         return None
@@ -94,6 +93,11 @@ def admit(
         )
     if access is not None and scope is not None and scope not in access.scopes:
         return _denied(403, "escopo_ausente", f"A chave não tem o escopo {scope}.", KEYS_URL)
+    if access is not None and access.tier == UNLIMITED_TIER:
+        return None
+    kv = _kv_configured()
+    if ctx.hosted and not kv:
+        return _unavailable()
     counter = _counter
     if counter is None and kv:
         counter = partial(_redis, strict=ctx.hosted)
