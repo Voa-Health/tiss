@@ -53,6 +53,14 @@ Quando a fonte não publica uma licença ou metadado específico, o valor é ind
 - Tamanhos distribuídos: `glosas.json` 285,670 bytes; domínio após incluir Tabela 38
   varia com a versão do PDA; `healthplans.json` 371,829 bytes.
 
+## Verificação dos downloads
+
+`scripts/fontes-ans.json` fixa o SHA-256 e o tamanho máximo em bytes por URL para
+`manutencao.py baixar` e para o download de `manutencao.py ans-glosa`. Uma fonte
+que excede o teto ou não corresponde ao hash é recusada sem substituir o arquivo
+local. Para atualizar uma fonte, revise os bytes obtidos da publicação oficial,
+registre o novo hash no manifesto e só então gere os artefatos.
+
 ## Painel de Indicadores de Glosa
 
 - Fonte: ANS, Painel de Indicadores de Glosa:
