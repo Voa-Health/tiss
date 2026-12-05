@@ -321,8 +321,13 @@ chamada com chave entra no uso da organização, por operação e por chave.
 Auto-hospedado, sem `TISS_BACKEND_URL` e `TISS_SERVICE_SECRET`, o
 servidor não exige chave.
 
-A API HTTP e o MCP sobre HTTP aceitam corpos de até 16 MiB por padrão.
-Em instalações próprias, ajuste o limite em bytes com `TISS_MAX_BODY_BYTES`;
+A API HTTP aceita corpos de até 16 MiB por padrão. POST em `/mcp` e
+`/mcp/open-data` aceita até 4 MiB, sem exceder o teto global. A contagem usa
+os bytes recebidos, mesmo sem `Content-Length`, e devolve `413` antes do decode.
+Para dimensionar o teto, lotes SP/SADT sintéticos de 100 guias validadas,
+com 1, 30 e 50 procedimentos por guia, ocuparam aproximadamente 0,20, 1,65
+e 2,65 MiB em XML dentro do JSON-RPC. O teto deixa margem para campos maiores.
+Em instalações próprias, ajuste o teto global com `TISS_MAX_BODY_BYTES`;
 o proxy ou a plataforma de hospedagem pode impor um limite menor.
 
 O serviço não armazena nem registra payloads e não os usa para treinar modelos.

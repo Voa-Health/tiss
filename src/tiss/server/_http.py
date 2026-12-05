@@ -10,6 +10,7 @@ import re
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
+from functools import partial
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -38,6 +39,11 @@ _HTTP_TOO_MANY_REQUESTS = 429
 _HTTP_UNAUTHORIZED = 401
 _HTTP_CONTENT_TOO_LARGE = 413
 _DEFAULT_MAX_BODY_BYTES = 16 * 1024 * 1024
+_MAX_MCP_BODY_BYTES = 4 * 1024 * 1024
+_MCP_PATHS = frozenset({"/mcp", "/mcp/open-data"})
+_DISCOVERY_PATHS = frozenset(
+    {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc", "/v1/limits"}
+)
 _INVALID_KEY = {
     "erro": {
         "codigo": "chave_invalida",
@@ -67,13 +73,16 @@ class _BodyLimit:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        limit = self.limit
+        if scope["method"] == "POST" and scope["path"] in _MCP_PATHS:
+            limit = min(limit, _MAX_MCP_BODY_BYTES)
         body = bytearray()
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
             part = message.get("body", b"")
-            if len(body) + len(part) > self.limit:
+            if len(body) + len(part) > limit:
                 await _error(
                     _HTTP_CONTENT_TOO_LARGE,
                     "corpo_muito_grande",
@@ -158,12 +167,15 @@ def _client_ip(request: Request) -> str:
     return forwarded or (request.client.host if request.client else "")
 
 
-async def _request_context(request: Request, call_next: Any) -> Any:
-    if request.url.path == "/.well-known/openai-apps-challenge" and request.method == "GET":
+async def _request_context(request: Request, call_next: Any, *, hosted: bool) -> Any:
+    path = request.url.path
+    if (path == "/.well-known/openai-apps-challenge" and request.method == "GET") or (
+        hosted and request.method in {"GET", "HEAD"} and path in _DISCOVERY_PATHS
+    ):
         return await call_next(request)
     header = request.headers.get("authorization")
-    status, access = await asyncio.to_thread(authenticate, header)
-    open_data = request.url.path == "/mcp/open-data"
+    status, access = await asyncio.to_thread(authenticate, header, hosted=hosted)
+    open_data = path == "/mcp/open-data"
     if open_data and configured() and not bearer_key(header).startswith(KEY_PREFIXES):
         try:
             access = await asyncio.to_thread(resolve_oauth, bearer_key(header))
@@ -180,7 +192,8 @@ async def _request_context(request: Request, call_next: Any) -> Any:
                 "WWW-Authenticate": f'Bearer resource_metadata="{metadata}", scope="voa:tiss"'
             }
         return JSONResponse(_INVALID_KEY, status_code=status, headers=headers)
-    if status == _HTTP_SERVICE_UNAVAILABLE:
+    auth_unavailable = status == _HTTP_SERVICE_UNAVAILABLE
+    if auth_unavailable and not (hosted and path in _MCP_PATHS):
         _logger.info("op=auth status=503 ms=0.0")
         return JSONResponse(_KEYS_UNAVAILABLE, status_code=status, headers={"Retry-After": "1"})
     telemetry_off = request.headers.get("x-voa-telemetry", "").lower() == "off"
@@ -191,6 +204,8 @@ async def _request_context(request: Request, call_next: Any) -> Any:
             access=access,
             client_ip=_client_ip(request),
             key=bearer_key(header) if access is not None else "",
+            hosted=hosted,
+            auth_unavailable=auth_unavailable,
         )
     )
     try:
@@ -329,7 +344,7 @@ async def _limits() -> dict[str, Any]:
     return LIMITS
 
 
-def create_app() -> FastAPI:
+def create_app(*, hosted: bool = False) -> FastAPI:
     """Crie a aplicação HTTP e MCP."""
     _quiet_external_loggers()
     mcp_manager, _ = create_mcp()
@@ -340,7 +355,7 @@ def create_app() -> FastAPI:
         version=tiss.__version__,
         lifespan=_lifespan(mcp_manager, open_data_manager),
     )
-    app.middleware("http")(_request_context)
+    app.middleware("http")(partial(_request_context, hosted=hosted))
     max_body = int(os.environ.get("TISS_MAX_BODY_BYTES", str(_DEFAULT_MAX_BODY_BYTES)))
     if max_body <= 0:
         raise ValueError("TISS_MAX_BODY_BYTES deve ser positivo.")

@@ -76,7 +76,7 @@ _OPENAPI = {
 async def _join_waitlist(request: Request) -> JSONResponse:
     started = time.perf_counter()
     context = CURRENT_CONTEXT.get() or CallContext()
-    denied = admit("lista_de_espera", context)
+    denied = await asyncio.to_thread(admit, "lista_de_espera", context)
     if denied is not None:
         status, result = denied
         retry = {429: seconds_until_reset(), 503: 1}
